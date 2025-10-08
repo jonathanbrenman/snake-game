@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Snake - Classic Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Snake - Classic Game</h1>
+    </header>
+    
+    <section class="game-area">
+      <div class="controls">
+        <button id="btn-start">Start</button>
+        <button id="btn-pause">Pause</button>
+        <button id="btn-restart">Restart</button>
+      </div>
+      <canvas id="gameCanvas" width="400" height="400" aria-label="Tablero del juego"></canvas>
+      <div class="hud">
+        <div>Score: <span id="score">0</span></div>
+        <div>Speed: <span id="speed">8</span></div>
+      </div>
+      <div class="mobile-controls">
+        <button id="touch-up">↑</button>
+        <div class="mobile-controls-row">
+          <button id="touch-left">←</button>
+          <button id="touch-right">→</button>
+        </div>
+        <button id="touch-down">↓</button>
+      </div>
+    </section>
+
+    <section class="help">
+      <div class="keyboard-controls">
+        <h2>Keyboard Controls</h2>
+        <ul>
+          <li>Arrow keys or WASD: Move the snake</li>
+          <li>Space: Pause/Resume</li>
+          <li>Start/Pause/Restart: Buttons above</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
