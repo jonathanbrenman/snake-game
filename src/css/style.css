@@ -1,13 +1,13 @@
 :root {
     /* Dark mode palette */
-    --color-bg: #061218;            /* very dark teal/near-black background */
-    --color-surface: #071924;       /* slightly lighter surface for canvas */
-    --color-grid: rgb(255 255 255 / 3%);
+    --color-bg: #195b21;            /* very dark teal/near-black background */
+    --color-surface: #0d2f16;       /* slightly lighter surface for canvas */
+    --color-grid: rgba(255, 255, 255, 0);
     --color-snake: #0b6623;         /* dark green body (snake-like) */
     --color-snake-head: #0e7a2a;    /* slightly lighter/darker green for head */
-    --color-food: #f90;          /* yellow-orange (food) */
+    --color-food: rgb(107, 106, 105);          /* yellow-orange (food) */
     --color-ui: #e6f7ff;            /* pale cyan for UI text */
-    --color-overlay: rgb(2 6 10 / 80%); /* dark translucent overlay */
+    --color-overlay: rgb(13, 47, 22); /* dark translucent overlay */
     --hud-bg: rgb(10 18 24 / 60%);
 }
 
@@ -58,13 +58,14 @@ body {
 
 #game-canvas {
     background-color: var(--color-surface);
-    border: 1px solid rgb(255 255 255 / 2%);
-    border-radius: 6px;
-    box-shadow: 0 12px 40px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 2%);
+    border: 1px solid rgb(170, 170, 170);
+    border-radius: 20px;
+    box-shadow: 0 12px 40px rgba(170, 170, 170, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.02);
     max-width: 90vmin;
     max-height: 90vmin;
     width: 90vmin;
     height: 90vmin;
+    padding: 12px;
     touch-action: none; /* allow custom swipe handling */
 }
 
