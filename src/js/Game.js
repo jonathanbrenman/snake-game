@@ -1,0 +1,357 @@
+import { Snake } from './Snake.js';
+import { Renderer } from './Renderer.js';
+
+/**
+ * Game constants
+ */
+const GRID_SIZE = 20;
+const INITIAL_SPEED = 200; // ms between movements
+const SPEED_INCREASE = 10; // ms reduction for every 5 points
+
+/**
+ * Main game class
+ */
+export class Game {
+  constructor () {
+    this.canvas = document.getElementById('game-canvas');
+    this.renderer = new Renderer(this.canvas, GRID_SIZE);
+    this.score = 0;
+    this.speed = INITIAL_SPEED;
+    this.isRunning = false;
+    this.isPaused = false;
+    this._listenersAttached = false;
+
+    // Elementos UI
+    this.scoreDisplay = document.getElementById('score');
+    this.gameState = document.getElementById('gameState');
+    this.gameOverlay = document.getElementById('gameOverlay');
+    this.gameMessage = document.getElementById('gameMessage');
+
+    // Keep prestart overlay visible until first start
+    this.container = document.querySelector('.game-container');
+    this.initialize();
+    // set initial canvas size responsively
+    this.handleResize();
+    window.addEventListener('resize', this.handleResize);
+  }
+
+  /**
+     * Handle responsive canvas sizing
+     */
+  handleResize = () => {
+    // Make canvas fit up to 90vmin square to remain responsive
+    const size = Math.min(window.innerWidth, window.innerHeight) * 0.9;
+    const intSize = Math.floor(size);
+    this.renderer.setSize(intSize, intSize);
+  };
+
+  /**
+     * Initializes the game
+     */
+  initialize = () => {
+    // Initialize snake in the center
+    const center = Math.floor(GRID_SIZE / 2);
+    this.snake = new Snake(center, center);
+
+    // Generate first food
+    this.spawnFood();
+
+    // Set up event listeners
+    this.setupEventListeners();
+
+    // Initial render
+    this.render();
+  };
+
+  /**
+     * Sets up event listeners
+     */
+  setupEventListeners = () => {
+    // Keyboard controls (attach only once to avoid duplicate handlers)
+    if (this._listenersAttached) return;
+    document.addEventListener('keydown', this.handleKeyPress);
+    // Touch controls: swipe to change direction
+    this._touchStart = null;
+    this.canvas.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      this._touchStart = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+    this.canvas.addEventListener('touchend', (e) => {
+      if (!this._touchStart) return;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      if (!t) return;
+      const dx = t.clientX - this._touchStart.x;
+      const dy = t.clientY - this._touchStart.y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const swipeThreshold = 24; // px to consider a swipe
+      const tapThreshold = 10; // small movement counts as a tap
+
+      // If movement is small, treat as tap: start or toggle pause
+      if (absX < tapThreshold && absY < tapThreshold) {
+        if (!this.isRunning) {
+          this.initialize();
+          this.start();
+        } else {
+          this.togglePause();
+        }
+        this._touchStart = null;
+        return;
+      }
+
+      // Otherwise, interpret as swipe if it exceeds swipeThreshold
+      if (Math.max(absX, absY) >= swipeThreshold) {
+        if (absX > absY) {
+          // horizontal swipe
+          if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
+          else this.snake.setDirection({ x: -1, y: 0 });
+        } else {
+          // vertical swipe
+          if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
+          else this.snake.setDirection({ x: 0, y: -1 });
+        }
+      }
+
+      this._touchStart = null;
+    }, { passive: true });
+    // Also listen on the overlay: when overlay is visible it sits above the canvas
+    // and will receive touches. We want taps on the overlay to start/restart or pause
+    // and swipes to control the snake as well.
+    this._overlayTouchStart = null;
+    this.gameOverlay.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      this._overlayTouchStart = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+    this.gameOverlay.addEventListener('touchend', (e) => {
+      if (!this._overlayTouchStart) return;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      if (!t) return;
+      const dx = t.clientX - this._overlayTouchStart.x;
+      const dy = t.clientY - this._overlayTouchStart.y;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      const swipeThreshold = 24; // px to consider a swipe
+      const tapThreshold = 10; // small movement counts as a tap
+
+      if (absX < tapThreshold && absY < tapThreshold) {
+        if (!this.isRunning) {
+          this.initialize();
+          this.start();
+        } else {
+          this.togglePause();
+        }
+        this._overlayTouchStart = null;
+        return;
+      }
+
+      if (Math.max(absX, absY) >= swipeThreshold) {
+        if (absX > absY) {
+          if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
+          else this.snake.setDirection({ x: -1, y: 0 });
+        } else {
+          if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
+          else this.snake.setDirection({ x: 0, y: -1 });
+        }
+      }
+
+      this._overlayTouchStart = null;
+    }, { passive: true });
+    this._listenersAttached = true;
+  };
+
+  /**
+     * Handles key presses
+     */
+  handleKeyPress = (event) => {
+    switch (event.code) {
+      case 'ArrowUp':
+        this.snake.setDirection({ x: 0, y: -1 });
+        break;
+      case 'ArrowDown':
+        this.snake.setDirection({ x: 0, y: 1 });
+        break;
+      case 'ArrowLeft':
+        this.snake.setDirection({ x: -1, y: 0 });
+        break;
+      case 'ArrowRight':
+        this.snake.setDirection({ x: 1, y: 0 });
+        break;
+      case 'Space':
+        if (!this.isRunning) {
+          // Restart after game over
+          this.initialize();
+          this.start();
+        } else {
+          // Space toggles pause when running
+          this.togglePause();
+        }
+        break;
+      case 'Enter':
+        if (!this.isRunning) {
+          // Restart after game over
+          this.initialize();
+          this.start();
+        } else {
+          // Toggle pause when running
+          this.togglePause();
+        }
+        break;
+    }
+  };
+
+  /**
+     * Generates a new position for food
+     */
+  spawnFood = () => {
+    const segments = this.snake.getSegments();
+    let newFood;
+
+    do {
+      newFood = {
+        x: Math.floor(Math.random() * GRID_SIZE),
+        y: Math.floor(Math.random() * GRID_SIZE)
+      };
+    } while (segments.some(segment =>
+      segment.x === newFood.x && segment.y === newFood.y
+    ));
+
+    this.food = newFood;
+  };
+
+  /**
+     * Starts or restarts the game
+     */
+  start = () => {
+    this.score = 0;
+    this.speed = INITIAL_SPEED;
+    this.isRunning = true;
+    this.isPaused = false;
+    // Remove prestart state (show canvas and HUD)
+    if (this.container && this.container.classList.contains('prestart')) {
+      this.container.classList.remove('prestart');
+    }
+    // Clear any game-over state
+    if (this.container && this.container.classList.contains('game-over')) {
+      this.container.classList.remove('game-over');
+    }
+    this.updateUI();
+    this.gameLoop();
+  };
+
+  /**
+     * Toggles between starting and restarting the game
+     */
+  toggleGame = () => {
+    if (!this.isRunning) {
+      this.start();
+    } else {
+      this.initialize();
+      this.start();
+    }
+  };
+
+  /**
+     * Toggles game pause
+     */
+  togglePause = () => {
+    if (!this.isRunning) return;
+
+    this.isPaused = !this.isPaused;
+    this.updateUI();
+
+    if (!this.isPaused) {
+      this.gameLoop();
+    }
+  };
+
+  /**
+     * Main game loop
+     */
+  gameLoop = () => {
+    if (!this.isRunning || this.isPaused) return;
+
+    // Move the snake
+    const newHead = this.snake.move();
+
+    // Check wall collisions
+    if (this.hasHitWall(newHead) || this.snake.hasCollidedWithSelf()) {
+      this.gameOver();
+      return;
+    }
+
+    // Check if food was eaten
+    if (this.hasEatenFood(newHead)) {
+      this.snake.grow();
+      this.increaseScore();
+      this.spawnFood();
+    }
+
+    // Render current state
+    this.render();
+
+    // Schedule next frame
+    setTimeout(this.gameLoop, this.speed);
+  };
+
+  /**
+     * Checks if snake has hit a wall
+     */
+  hasHitWall = (position) => {
+    return position.x < 0 || position.x >= GRID_SIZE ||
+               position.y < 0 || position.y >= GRID_SIZE;
+  };
+
+  /**
+     * Checks if snake has eaten food
+     */
+  hasEatenFood = (head) => {
+    return head.x === this.food.x && head.y === this.food.y;
+  };
+
+  /**
+     * Increases score and updates speed
+     */
+  increaseScore = () => {
+    this.score += 1;
+
+    // Increase speed every 5 points
+    if (this.score % 5 === 0) {
+      this.speed = Math.max(50, this.speed - SPEED_INCREASE);
+    }
+
+    this.updateUI();
+  };
+
+  /**
+     * Handles game over
+     */
+  gameOver = () => {
+    this.isRunning = false;
+    this.renderer.drawGameOver(this.score);
+    // Mark container as game-over so UI can adapt (hide HUD, etc.)
+    if (this.container) {
+      this.container.classList.add('game-over');
+    }
+    this.updateUI();
+  };
+
+  /**
+     * Updates the UI
+     */
+  updateUI = () => {
+    this.scoreDisplay.textContent = this.score;
+    this.gameState.textContent = this.isPaused ? 'PAUSED' : '';
+    this.gameOverlay.classList.toggle('visible', !this.isRunning);
+    this.gameMessage.textContent = !this.isRunning ? `Game Over! Score: ${this.score}` : '';
+  };
+
+  /**
+     * Renders current game state
+     */
+  render = () => {
+    this.renderer.clear();
+    this.renderer.drawGrid();
+    this.renderer.drawSnake(this.snake.getSegments());
+    this.renderer.drawFood(this.food);
+  };
+}
