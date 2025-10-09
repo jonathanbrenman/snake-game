@@ -1,8 +1,8 @@
-<div align="center">
-  <table>
+<div align="left">
+  <table style="border-collapse: collapse; border: none;">
     <tr>
-      <td><img src="src/assets/logo.jpg" width="64" alt="Project Logo" /></td>
-      <td><h1>Snake Game</h1></td>
+      <td style="border: none; padding: 0; margin: 0;"><img src="src/assets/logo.jpg" width="64" alt="Project Logo" /></td>
+      <td style="border: none; padding: 0 0 0 12px; margin: 0;"><h1 style="margin: 0; padding: 0;">Snake Game</h1></td>
     </tr>
   </table>
 </div>
