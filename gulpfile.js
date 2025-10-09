@@ -30,6 +30,18 @@ gulp.task('clean', async () => {
 // Copy JS modules to dist (no minification for ES6 modules)
 gulp.task('js-modules', () => {
     return gulp.src(paths.js)
+        .pipe(sourcemaps.init())
+        // Obfuscate JS modules in-place (keep original filenames so imports still resolve)
+        .pipe(javascriptObfuscator({
+            compact: true,
+            controlFlowFlattening: false,
+            deadCodeInjection: false,
+            rotateStringArray: true,
+            stringArray: true,
+            stringArrayEncoding: ['rc4'],
+            stringArrayThreshold: 0.75
+        }))
+        .pipe(sourcemaps.write('./'))
         .pipe(gulp.dest('dist/js'))
         .pipe(browserSync.stream());
 });
