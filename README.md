@@ -1,5 +1,7 @@
 # Snake Game
 
+![Project Logo](src/assets/logo.jpg)
+
 A modern implementation of the classic Snake game using vanilla JavaScript with ES6 modules, featuring a clean architecture and automated build system.
 
 ## Features
