@@ -1,8 +1,8 @@
 :root {
     /* Dark mode palette */
     --color-bg: #195b21;            /* very dark teal/near-black background */
-    --color-surface: #0d2f16;       /* slightly lighter surface for canvas */
-    --color-grid: rgba(255, 255, 255, 0);
+    --color-surface: #121212;       /* slightly lighter surface for canvas */
+    --color-grid: rgba(117, 112, 112, 0);
     --color-snake: #0b6623;         /* dark green body (snake-like) */
     --color-snake-head: #0e7a2a;    /* slightly lighter/darker green for head */
     --color-food: rgb(107, 106, 105);          /* yellow-orange (food) */

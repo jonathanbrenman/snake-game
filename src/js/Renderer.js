@@ -19,10 +19,26 @@ export class Renderer {
       snakeHead: css.getPropertyValue('--color-snake-head').trim() || '#0e7a2a',
       food: css.getPropertyValue('--color-food').trim() || '#ff9900',
       overlay: css.getPropertyValue('--color-overlay').trim() || 'rgba(2,6,10,0.8)',
+      hudBg: css.getPropertyValue('--hud-bg').trim() || null,
       ui: css.getPropertyValue('--color-ui').trim() || '#e6f7ff'
     };
     // device pixel ratio for crisp rendering on mobile/retina
     this._dpr = window.devicePixelRatio || 1;
+
+    // Load background image (assets/background.png) for the playing surface.
+    this._backgroundImage = new Image();
+    this._backgroundImage.src = 'assets/background.png';
+    this._backgroundLoaded = false;
+    this._backgroundImage.onload = () => { this._backgroundLoaded = true; };
+
+  // Load rat image to use as food sprite when available
+  this._ratImage = new Image();
+  this._ratImage.src = 'assets/rat.png';
+  this._ratLoaded = false;
+  this._ratImage.onload = () => { this._ratLoaded = true; };
+
+    // Optionally draw a central HUD panel above the background overlay to increase contrast
+    this._useHudPanel = true;
   }
 
   /**
@@ -46,7 +62,99 @@ export class Renderer {
      * Clears the canvas
      */
   clear = () => {
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    // Fill with background surface when available, otherwise clear to transparent
+    if (this._backgroundLoaded) {
+      this.drawBackground();
+    } else {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+  };
+
+  /**
+   * Draws the background image to fill the canvas while preserving aspect ratio.
+   * If the image isn't loaded yet, this is a no-op.
+   */
+  drawBackground = () => {
+    const cvsW = this.canvas.width / (window.devicePixelRatio || 1);
+    const cvsH = this.canvas.height / (window.devicePixelRatio || 1);
+
+    // Draw background image if available, otherwise fill with a neutral UI color
+    if (this._backgroundLoaded) {
+      try {
+        this.ctx.drawImage(this._backgroundImage, 0, 0, cvsW, cvsH);
+      } catch (e) {
+        // drawImage can throw on invalid image; fallback to fill
+        this.ctx.fillStyle = this.colors.ui || '#f5f7fa';
+        this.ctx.fillRect(0, 0, cvsW, cvsH);
+      }
+    } else {
+      this.ctx.fillStyle = this.colors.ui || '#f5f7fa';
+      this.ctx.fillRect(0, 0, cvsW, cvsH);
+    }
+
+    // Draw an overlay to increase contrast for snake and food
+    // Prefer `--hud-bg` (this.colors.hudBg); fall back to this.colors.overlay
+    const overlayAlpha = 0.35;
+    const preferred = this.colors.hudBg || this.colors.overlay;
+    const overlayColor = this._colorToRgba(preferred, overlayAlpha) || this._colorToRgba(this.colors.overlay, overlayAlpha) || `rgba(2,6,10,${overlayAlpha})`;
+    this.ctx.fillStyle = overlayColor;
+    this.ctx.fillRect(0, 0, cvsW, cvsH);
+
+    // Optionally draw a full-bleed HUD panel (rounded rect) matching the canvas area
+    if (this._useHudPanel) {
+      const panelX = 0;
+      const panelY = 0;
+      const panelW = cvsW;
+      const panelH = cvsH;
+
+      // Try to respect CSS border-radius on #game-canvas (20px in stylesheet)
+      const cssRadius = 20; // mirrors border-radius: 20px in CSS
+      const r = Math.max(4, Math.round(cssRadius));
+
+      const panelColor = this._colorToRgba(this.colors.hudBg || this.colors.overlay, 0.75) || 'rgba(2,6,10,0.75)';
+
+      this.ctx.beginPath();
+      this.ctx.moveTo(panelX + r, panelY);
+      this.ctx.arcTo(panelX + panelW, panelY, panelX + panelW, panelY + panelH, r);
+      this.ctx.arcTo(panelX + panelW, panelY + panelH, panelX, panelY + panelH, r);
+      this.ctx.arcTo(panelX, panelY + panelH, panelX, panelY, r);
+      this.ctx.arcTo(panelX, panelY, panelX + panelW, panelY, r);
+      this.ctx.closePath();
+      this.ctx.fillStyle = panelColor;
+      this.ctx.fill();
+    }
+  };
+
+  /**
+   * Parse a color string (#rgb, #rrggbb, rgb(...), rgba(...)) and return an rgba(...) string with given alpha.
+   * Returns null on failure.
+   */
+  _colorToRgba = (color, alpha) => {
+    if (!color) return null;
+    const c = color.trim();
+    try {
+      if (c.startsWith('rgba')) {
+        const m = c.match(/rgba\s*\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([0-9.]+)\s*\)/i);
+        if (m) return `rgba(${m[1]},${m[2]},${m[3]},${alpha})`;
+      }
+      if (c.startsWith('rgb')) {
+        const m = c.match(/rgb\s*\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/i);
+        if (m) return `rgba(${m[1]},${m[2]},${m[3]},${alpha})`;
+      }
+      if (c.startsWith('#')) {
+        let hex = c.slice(1);
+        if (hex.length === 3) hex = hex.split('').map(h => h + h).join('');
+        if (hex.length === 6) {
+          const r = parseInt(hex.slice(0, 2), 16);
+          const g = parseInt(hex.slice(2, 4), 16);
+          const b = parseInt(hex.slice(4, 6), 16);
+          return `rgba(${r},${g},${b},${alpha})`;
+        }
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
   };
 
   /**
@@ -81,8 +189,92 @@ export class Renderer {
     segments.forEach((segment, index) => {
       this.ctx.fillStyle = index === 0 ? this.colors.snakeHead : this.colors.snake;
 
-      this.drawSegment(segment.x, segment.y);
+      // Determine orientation angle for this segment so the ellipse rotates along the body
+      let angle = 0;
+      const prev = index > 0 ? segments[index - 1] : null; // closer to head
+      const next = index < segments.length - 1 ? segments[index + 1] : null; // closer to tail
+
+      if (index === 0 && next) {
+        // head: direction from next -> head
+        const vx = segment.x - next.x;
+        const vy = segment.y - next.y;
+        angle = Math.atan2(vy, vx);
+      } else if (prev && next) {
+        // middle segment: compute vector from next -> prev which approximates local tangent
+        let vx = prev.x - next.x;
+        let vy = prev.y - next.y;
+
+        // If prev and next are the same (shouldn't happen) fallback to prev->this
+        if (vx === 0 && vy === 0) {
+          vx = prev.x - segment.x;
+          vy = prev.y - segment.y;
+        }
+
+        // Normalize to avoid scale affecting atan2 (not strictly necessary but clearer)
+        const mag = Math.hypot(vx, vy) || 1;
+        vx /= mag; vy /= mag;
+        angle = Math.atan2(vy, vx);
+      } else if (prev && !next) {
+        // tail: direction from this segment -> prev
+        const vx = prev.x - segment.x;
+        const vy = prev.y - segment.y;
+        angle = Math.atan2(vy, vx);
+      }
+
+      if (index === 0) {
+        this.drawHead(segment.x, segment.y, angle);
+      } else {
+        this.drawSegment(segment.x, segment.y, angle);
+      }
     });
+  };
+
+  /**
+   * Draw the snake head as an oval centered in the cell.
+   * Uses ctx.ellipse when available, otherwise falls back to a save/scale/arc approach
+   * so environments like some test runners don't throw.
+   * @param {number} x - grid x
+   * @param {number} y - grid y
+   */
+  drawHead = (x, y, angle = 0) => {
+    const cs = this.cellSize;
+    const cx = x * cs + cs / 2;
+    const cy = y * cs + cs / 2;
+
+    // radii for a pleasing oval head
+    const rx = Math.max(2, cs * 0.44);
+    const ry = Math.max(2, cs * 0.34);
+
+    // Draw rotated ellipse: prefer ctx.ellipse rotation param
+    if (typeof this.ctx.ellipse === 'function') {
+      this.ctx.beginPath();
+      this.ctx.ellipse(cx, cy, rx, ry, angle, 0, Math.PI * 2);
+      this.ctx.fill();
+    } else if (typeof this.ctx.save === 'function' && typeof this.ctx.scale === 'function' && typeof this.ctx.rotate === 'function') {
+      // fallback: translate -> rotate -> scale -> draw circle
+      this.ctx.save();
+      this.ctx.translate(cx, cy);
+      this.ctx.rotate(angle);
+      this.ctx.scale(1, ry / rx);
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      this.ctx.restore();
+      this.ctx.fill();
+    } else if (typeof this.ctx.save === 'function' && typeof this.ctx.scale === 'function') {
+      // fallback without rotate: scale only (will not orient correctly but won't throw)
+      this.ctx.save();
+      this.ctx.translate(cx, cy);
+      this.ctx.scale(1, ry / rx);
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      this.ctx.restore();
+      this.ctx.fill();
+    } else {
+      // very limited contexts: draw a circle approximate
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, Math.max(1, Math.min(rx, ry)), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
   };
 
   /**
@@ -90,6 +282,20 @@ export class Renderer {
      * @param {Object} food - Food position {x, y}
      */
   drawFood = (food) => {
+    // If a rat image is available, draw it centered and scaled in the cell
+    if (this._ratLoaded) {
+      const imgW = this.cellSize * 0.9;
+      const imgH = this.cellSize * 0.9;
+      const x = food.x * this.cellSize + (this.cellSize - imgW) / 2;
+      const y = food.y * this.cellSize + (this.cellSize - imgH) / 2;
+      try {
+        this.ctx.drawImage(this._ratImage, x, y, imgW, imgH);
+        return;
+      } catch (e) {
+        // failed to draw image, fall back to stylized drawing below
+      }
+    }
+
     // Draw a stylized small rat (body, head, ears, eye, tail, whiskers)
     // Scale all parts relative to cellSize so it looks consistent at different sizes
     const x = food.x * this.cellSize;
@@ -260,17 +466,44 @@ export class Renderer {
      * @param {number} x - X position in grid
      * @param {number} y - Y position in grid
      */
-  drawSegment = (x, y) => {
+  drawSegment = (x, y, angle = 0) => {
+    const cs = this.cellSize;
     const padding = 1; // Space between segments
-    this.ctx.beginPath();
-    this.ctx.roundRect(
-      x * this.cellSize + padding,
-      y * this.cellSize + padding,
-      this.cellSize - padding * 2,
-      this.cellSize - padding * 2,
-      4
-    );
-    this.ctx.fill();
+    const cx = x * cs + cs / 2;
+    const cy = y * cs + cs / 2;
+
+    // radii that fit inside the cell (respect padding)
+    const rx = Math.max(1, (cs - padding * 2) * 0.5);
+    const ry = Math.max(1, rx * 0.78);
+
+    // Draw rotated ellipse: use ctx.ellipse rotation when possible
+    if (typeof this.ctx.ellipse === 'function') {
+      this.ctx.beginPath();
+      this.ctx.ellipse(cx, cy, rx, ry, angle, 0, Math.PI * 2);
+      this.ctx.fill();
+    } else if (typeof this.ctx.save === 'function' && typeof this.ctx.scale === 'function' && typeof this.ctx.rotate === 'function') {
+      this.ctx.save();
+      this.ctx.translate(cx, cy);
+      this.ctx.rotate(angle);
+      this.ctx.scale(1, ry / rx);
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      this.ctx.restore();
+      this.ctx.fill();
+    } else if (typeof this.ctx.save === 'function' && typeof this.ctx.scale === 'function') {
+      // scale-only fallback
+      this.ctx.save();
+      this.ctx.translate(cx, cy);
+      this.ctx.scale(1, ry / rx);
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      this.ctx.restore();
+      this.ctx.fill();
+    } else {
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, Math.max(1, Math.min(rx, ry)), 0, Math.PI * 2);
+      this.ctx.fill();
+    }
   };
 
   /**
