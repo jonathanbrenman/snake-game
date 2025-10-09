@@ -1,13 +1,12 @@
 name: CI - Lint & Test
-
 on:
   push:
     branches:
-      - main
+      - master
       - 'feature/**'
       - 'ci/**'
   pull_request: {}
-
+  workflow_call: {}
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
