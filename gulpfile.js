@@ -14,6 +14,7 @@ const paths = {
     html: 'src/index.html',
     css: 'src/css/**/*.css',
     js: 'src/js/**/*.js',
+    assets: 'src/assets/**/*',
     dist: 'dist'
 };
 
@@ -73,6 +74,13 @@ gulp.task('html', () => {
         .pipe(browserSync.stream());
 });
 
+// Copy static assets (favicons, images, etc.)
+gulp.task('assets', () => {
+    return gulp.src(paths.assets)
+        .pipe(gulp.dest('dist/assets'))
+        .pipe(browserSync.stream());
+});
+
 // Initialize BrowserSync
 gulp.task('browser-sync', () => {
     browserSync.init({
@@ -90,10 +98,11 @@ gulp.task('watch', () => {
     gulp.watch(paths.js, gulp.series('js-modules'));
     gulp.watch(paths.css, gulp.series('css'));
     gulp.watch(paths.html, gulp.series('html'));
+    gulp.watch(paths.assets, gulp.series('assets'));
 });
 
 // Build task
-gulp.task('build', gulp.series('clean', gulp.parallel('js-modules', 'css', 'html')));
+gulp.task('build', gulp.series('clean', gulp.parallel('js-modules', 'css', 'html', 'assets')));
 
 // Serve task (build, watch and start server)
 gulp.task('serve', gulp.series('build', gulp.parallel('watch', 'browser-sync')));

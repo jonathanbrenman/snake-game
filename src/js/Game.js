@@ -70,93 +70,103 @@ export class Game {
     // Keyboard controls (attach only once to avoid duplicate handlers)
     if (this._listenersAttached) return;
     document.addEventListener('keydown', this.handleKeyPress);
-    // Touch controls: swipe to change direction
+    // Touch controls: swipe to change direction. Use named handlers so tests
+    // can invoke them directly.
     this._touchStart = null;
-    this.canvas.addEventListener('touchstart', (e) => {
-      const t = e.touches[0];
-      this._touchStart = { x: t.clientX, y: t.clientY };
-    }, { passive: true });
-    this.canvas.addEventListener('touchend', (e) => {
-      if (!this._touchStart) return;
-      const t = (e.changedTouches && e.changedTouches[0]) || null;
-      if (!t) return;
-      const dx = t.clientX - this._touchStart.x;
-      const dy = t.clientY - this._touchStart.y;
-      const absX = Math.abs(dx);
-      const absY = Math.abs(dy);
-      const swipeThreshold = 24; // px to consider a swipe
-      const tapThreshold = 10; // small movement counts as a tap
-
-      // If movement is small, treat as tap: start or toggle pause
-      if (absX < tapThreshold && absY < tapThreshold) {
-        if (!this.isRunning) {
-          this.initialize();
-          this.start();
-        } else {
-          this.togglePause();
-        }
-        this._touchStart = null;
-        return;
-      }
-
-      // Otherwise, interpret as swipe if it exceeds swipeThreshold
-      if (Math.max(absX, absY) >= swipeThreshold) {
-        if (absX > absY) {
-          // horizontal swipe
-          if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
-          else this.snake.setDirection({ x: -1, y: 0 });
-        } else {
-          // vertical swipe
-          if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
-          else this.snake.setDirection({ x: 0, y: -1 });
-        }
-      }
-
-      this._touchStart = null;
-    }, { passive: true });
+    this.canvas.addEventListener('touchstart', this.onCanvasTouchStart, { passive: true });
+    this.canvas.addEventListener('touchend', this.onCanvasTouchEnd, { passive: true });
     // Also listen on the overlay: when overlay is visible it sits above the canvas
     // and will receive touches. We want taps on the overlay to start/restart or pause
     // and swipes to control the snake as well.
     this._overlayTouchStart = null;
-    this.gameOverlay.addEventListener('touchstart', (e) => {
-      const t = e.touches[0];
-      this._overlayTouchStart = { x: t.clientX, y: t.clientY };
-    }, { passive: true });
-    this.gameOverlay.addEventListener('touchend', (e) => {
-      if (!this._overlayTouchStart) return;
-      const t = (e.changedTouches && e.changedTouches[0]) || null;
-      if (!t) return;
-      const dx = t.clientX - this._overlayTouchStart.x;
-      const dy = t.clientY - this._overlayTouchStart.y;
-      const absX = Math.abs(dx);
-      const absY = Math.abs(dy);
-      const swipeThreshold = 24; // px to consider a swipe
-      const tapThreshold = 10; // small movement counts as a tap
-
-      if (absX < tapThreshold && absY < tapThreshold) {
-        if (!this.isRunning) {
-          this.initialize();
-          this.start();
-        } else {
-          this.togglePause();
-        }
-        this._overlayTouchStart = null;
-        return;
-      }
-
-      if (Math.max(absX, absY) >= swipeThreshold) {
-        if (absX > absY) {
-          if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
-          else this.snake.setDirection({ x: -1, y: 0 });
-        } else {
-          if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
-          else this.snake.setDirection({ x: 0, y: -1 });
-        }
-      }
-
-      this._overlayTouchStart = null;
-    }, { passive: true });
+    this.gameOverlay.addEventListener('touchstart', this.onOverlayTouchStart, { passive: true });
+    this.gameOverlay.addEventListener('touchend', this.onOverlayTouchEnd, { passive: true });
     this._listenersAttached = true;
+  };
+
+  // Touch handlers extracted for testability
+  onCanvasTouchStart = (e) => {
+    const t = e.touches[0];
+    this._touchStart = { x: t.clientX, y: t.clientY };
+  };
+
+  onCanvasTouchEnd = (e) => {
+    if (!this._touchStart) return;
+    const t = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!t) return;
+    const dx = t.clientX - this._touchStart.x;
+    const dy = t.clientY - this._touchStart.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    const swipeThreshold = 24; // px to consider a swipe
+    const tapThreshold = 10; // small movement counts as a tap
+
+    // If movement is small, treat as tap: start or toggle pause
+    if (absX < tapThreshold && absY < tapThreshold) {
+      if (!this.isRunning) {
+        this.initialize();
+        this.start();
+      } else {
+        this.togglePause();
+      }
+      this._touchStart = null;
+      return;
+    }
+
+    // Otherwise, interpret as swipe if it exceeds swipeThreshold
+    if (Math.max(absX, absY) >= swipeThreshold) {
+      if (absX > absY) {
+        // horizontal swipe
+        if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
+        else this.snake.setDirection({ x: -1, y: 0 });
+      } else {
+        // vertical swipe
+        if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
+        else this.snake.setDirection({ x: 0, y: -1 });
+      }
+    }
+
+    this._touchStart = null;
+  };
+
+  onOverlayTouchStart = (e) => {
+    const t = e.touches[0];
+    this._overlayTouchStart = { x: t.clientX, y: t.clientY };
+  };
+
+  onOverlayTouchEnd = (e) => {
+    if (!this._overlayTouchStart) return;
+    const t = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!t) return;
+    const dx = t.clientX - this._overlayTouchStart.x;
+    const dy = t.clientY - this._overlayTouchStart.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    const swipeThreshold = 24; // px to consider a swipe
+    const tapThreshold = 10; // small movement counts as a tap
+
+    if (absX < tapThreshold && absY < tapThreshold) {
+      if (!this.isRunning) {
+        this.initialize();
+        this.start();
+      } else {
+        this.togglePause();
+      }
+      this._overlayTouchStart = null;
+      return;
+    }
+
+    if (Math.max(absX, absY) >= swipeThreshold) {
+      if (absX > absY) {
+        if (dx > 0) this.snake.setDirection({ x: 1, y: 0 });
+        else this.snake.setDirection({ x: -1, y: 0 });
+      } else {
+        if (dy > 0) this.snake.setDirection({ x: 0, y: 1 });
+        else this.snake.setDirection({ x: 0, y: -1 });
+      }
+    }
+
+    this._overlayTouchStart = null;
   };
 
   /**
