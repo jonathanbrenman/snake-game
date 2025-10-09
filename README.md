@@ -148,3 +148,30 @@ If you need to install dependencies without triggering package lifecycle scripts
 ## License
 
 MIT
+
+## Deployment / CI
+
+This repository includes a GitHub Actions workflow that builds the project and deploys the `dist/` directory to GitHub Pages.
+
+- Workflow file: `.github/workflows/gh-pages.yml`
+- Trigger: push to the `main` branch or manual dispatch from Actions tab
+
+What the workflow does:
+
+- Checks out the repository
+- Sets up Node.js (18)
+- Installs dependencies with `npm ci`
+- Runs `npm run build` (this uses the project's Gulp-based build and outputs into `dist/`)
+- Uploads the build output as an artifact and deploys it to the `gh-pages` branch using the official Pages deploy action
+
+How to enable GitHub Pages for this repo:
+
+1. Go to your repository Settings → Pages.
+2. Under "Build and deployment", select "GitHub Actions".
+3. Make sure the `gh-pages` branch is allowed as the deployment source.
+4. After the first successful run of the workflow the Pages site will be published.
+
+Notes:
+
+- The workflow uses the repository's `GITHUB_TOKEN` (automatically provided in Actions) to push the deployment branch. No extra secrets are required for basic Pages deployment.
+- If you prefer to publish to a custom domain, add the domain in the Pages settings and include a CNAME file in `src/assets` (it will be copied to `dist/assets` by the build).
