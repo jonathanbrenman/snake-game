@@ -71,6 +71,34 @@ npm run serve
 
 The game will be available at `http://localhost:3000`
 
+### Testing
+
+Run the unit tests with Jest. The project uses a development `serve` script which may start a server; to run tests directly use npx:
+
+```bash
+npx jest --coverage --runInBand
+```
+
+This produces a coverage report under `coverage/` and prints a table in the terminal. Use `--runInBand` when running in CI or when debugging tests locally to avoid parallel runner issues.
+
+Audio (SFX)
+------------
+
+This version includes lightweight sound effects:
+
+- A short "peep" when the snake eats food.
+- A descending buzzer on game over.
+
+Implementation notes:
+
+- Sounds are implemented with the WebAudio API inside `src/js/Game.js` and are created lazily (the AudioContext is initialized on first play) to comply with browser autoplay/gesture policies.
+- In some browsers the first audio playback must follow a user gesture (tap/click/keydown). If you don't hear audio immediately, interact with the page (press Enter or tap) and try again.
+- The code degrades gracefully in environments without WebAudio (for example during unit tests or on platforms that block audio) — audio failures are ignored so gameplay is unaffected.
+
+Disable audio during testing or CI:
+
+- The tests included in this repository mock `AudioContext` where needed. If you want to disable audio manually in a browser build, you can modify `src/js/Game.js` or patch `prepareEatSound()`/`prepareGameOverSound()` to no-op, or open the devtools console and set `window.AudioContext = undefined` before loading the page (advanced).
+
 ### Build
 
 Build the project for production:
