@@ -1,6 +1,11 @@
-# Snake Game
+<table>
+<tr>
+<td valign="middle"><img src="src/assets/logo.jpg" width="64" alt="Project Logo"/></td>
+<td valign="middle"><h1 style="margin:0 0 0 10px">Snake Game</h1></td>
+</tr>
+</table>
 
-A modern implementation of the classic Snake game using vanilla JavaScript with ES6 modules, featuring a clean architecture and automated build system.
+### A modern implementation of the classic Snake game using vanilla JavaScript with ES6 modules, featuring a clean architecture and automated build system.
 
 ## Features
 
@@ -172,11 +177,6 @@ This project includes configuration files for JavaScript, CSS and HTML linters. 
 
 If you need to install dependencies without triggering package lifecycle scripts, use `npm install --ignore-scripts` as noted above. After installing, run the linting scripts from the project root. You can optionally add `--fix` flags to the linters when supported to auto-fix problems (for example: `npm run lint:js -- --fix`).
 
-
-## License
-
-MIT
-
 ## Deployment / CI
 
 This repository includes a GitHub Actions workflow that builds the project and deploys the `dist/` directory to GitHub Pages.
@@ -203,3 +203,8 @@ Notes:
 
 - The workflow uses the repository's `GITHUB_TOKEN` (automatically provided in Actions) to push the deployment branch. No extra secrets are required for basic Pages deployment.
 - If you prefer to publish to a custom domain, add the domain in the Pages settings and include a CNAME file in `src/assets` (it will be copied to `dist/assets` by the build).
+
+
+## License
+
+MIT
