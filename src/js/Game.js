@@ -29,6 +29,10 @@ export class Game {
 
     // Keep prestart overlay visible until first start
     this.container = document.querySelector('.game-container');
+    // Audio: lightweight WebAudio 'eat' sound (initialize before calling initialize())
+    this._audioContext = null;
+    this._eatSound = null; // prepared function to play the eat sound
+  this._gameOverSound = null; // prepared function to play game-over sound
     this.initialize();
     // set initial canvas size responsively
     this.handleResize();
@@ -61,6 +65,125 @@ export class Game {
 
     // Initial render
     this.render();
+    // Prepare eat and game-over sound functions (lazy-create AudioContext on first user gesture)
+    this.prepareEatSound();
+    this.prepareGameOverSound();
+  };
+
+  /**
+   * Prepares a small WebAudio 'eat' sound. The AudioContext is created lazily
+   * because many browsers require a user gesture before allowing audio.
+   */
+  prepareEatSound = () => {
+    try {
+      const createPlayer = () => {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const play = () => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          // quick rising pitch for a small 'peep' effect
+          o.frequency.setValueAtTime(500, ctx.currentTime);
+          o.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 0.08);
+          g.gain.setValueAtTime(0.0001, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
+
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start();
+          o.stop(ctx.currentTime + 0.16);
+        };
+
+        return { ctx, play };
+      };
+
+      // store a wrapper that will create context lazily on first play
+      this._eatSound = () => {
+        try {
+          if (!this._audioContext || this._audioContext.state === 'closed') {
+            const player = createPlayer();
+            this._audioContext = player.ctx;
+            // replace _eatSound with direct play to avoid recreating ctx
+            this._eatSound = player.play;
+            // play immediately
+            player.play();
+          } else {
+            this._eatSound = () => {
+              // create a tiny node chain on the existing context for each play
+              const ctx = this._audioContext;
+              const o = ctx.createOscillator();
+              const g = ctx.createGain();
+              o.type = 'sine';
+              o.frequency.setValueAtTime(500, ctx.currentTime);
+              o.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 0.08);
+              g.gain.setValueAtTime(0.0001, ctx.currentTime);
+              g.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
+              o.connect(g);
+              g.connect(ctx.destination);
+              o.start();
+              o.stop(ctx.currentTime + 0.16);
+            };
+            this._eatSound();
+          }
+        } catch (e) {
+          // Fail silently if audio cannot be created (e.g., in test env)
+        }
+      };
+    } catch (e) {
+      // If AudioContext isn't available, leave _eatSound null
+      this._eatSound = null;
+    }
+  };
+
+  /**
+   * Prepare a short game-over sound. Uses the same AudioContext when possible.
+   * The effect is a short descending buzzer that lasts ~400ms.
+   */
+  prepareGameOverSound = () => {
+    try {
+      const createPlayer = (ctx) => {
+        const play = () => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sawtooth';
+          const now = ctx.currentTime;
+          o.frequency.setValueAtTime(600, now);
+          o.frequency.exponentialRampToValueAtTime(120, now + 0.35);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(now);
+          o.stop(now + 0.42);
+        };
+
+        return { play };
+      };
+
+      this._gameOverSound = () => {
+        try {
+          if (!this._audioContext || this._audioContext.state === 'closed') {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this._audioContext = ctx;
+            const player = createPlayer(ctx);
+            this._gameOverSound = player.play;
+            player.play();
+          } else {
+            const player = createPlayer(this._audioContext);
+            player.play();
+          }
+        } catch (e) {
+          // Fail silently in non-audio environments
+        }
+      };
+    } catch (e) {
+      this._gameOverSound = null;
+    }
   };
 
   /**
@@ -293,6 +416,12 @@ export class Game {
     if (this.hasEatenFood(newHead)) {
       this.snake.grow();
       this.increaseScore();
+      // Play eat sound if available. Wrap in try/catch for test environments.
+      try {
+        if (typeof this._eatSound === 'function') this._eatSound();
+      } catch (e) {
+        // ignore audio errors
+      }
       this.spawnFood();
     }
 
@@ -337,6 +466,12 @@ export class Game {
      */
   gameOver = () => {
     this.isRunning = false;
+    // Play game-over sound (best-effort)
+    try {
+      if (typeof this._gameOverSound === 'function') this._gameOverSound();
+    } catch (e) {
+      // ignore audio errors
+    }
     this.renderer.drawGameOver(this.score);
     // Mark container as game-over so UI can adapt (hide HUD, etc.)
     if (this.container) {
