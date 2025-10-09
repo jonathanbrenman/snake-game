@@ -32,7 +32,7 @@ export class Game {
     // Audio: lightweight WebAudio 'eat' sound (initialize before calling initialize())
     this._audioContext = null;
     this._eatSound = null; // prepared function to play the eat sound
-  this._gameOverSound = null; // prepared function to play game-over sound
+    this._gameOverSound = null; // prepared function to play game-over sound
     this.initialize();
     // set initial canvas size responsively
     this.handleResize();
