@@ -1,9 +1,11 @@
-<h1>
-  <img src="src/assets/logo.jpg" width="64" align="left" alt="Project Logo" />
-  Snake Game
-</h1>
-
-<br clear="left"/>
+<div align="center">
+  <table>
+    <tr>
+      <td><img src="src/assets/logo.jpg" width="64" alt="Project Logo" /></td>
+      <td><h1>Snake Game</h1></td>
+    </tr>
+  </table>
+</div>
 
 ### A modern implementation of the classic Snake game using vanilla JavaScript with ES6 modules, featuring a clean architecture and automated build system.
 
