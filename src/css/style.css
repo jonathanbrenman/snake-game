@@ -27,6 +27,64 @@ body {
     color: var(--color-ui);
 }
 
+/* Snake-like subtle scale pattern for page background (not the canvas surface) */
+:root {
+    /* pattern intensity controls */
+    --scale-size: 48px; /* size of each scale */
+    --scale-color-1: rgba(255,255,255,0.02);
+    --scale-color-2: rgba(0,0,0,0.03);
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(circle at 30% 30%, var(--scale-color-1) 8%, transparent 10%),
+      radial-gradient(circle at 70% 30%, var(--scale-color-1) 8%, transparent 10%),
+      radial-gradient(circle at 50% 70%, var(--scale-color-2) 8%, transparent 10%),
+      linear-gradient(180deg, rgba(0,0,0,0.04), rgba(0,0,0,0) 60%);
+    background-size: var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), 100% 100%;
+    background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2), 0 0;
+    opacity: 0.8;
+    mix-blend-mode: multiply;
+    transition: opacity 240ms ease;
+}
+
+/* Animated subtle movement layer to make scales feel alive. Uses transform on pseudo-element for GPU acceleration */
+body::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            radial-gradient(circle at 50% 15%, rgba(255,255,255,0.02) 6%, transparent 10%),
+            radial-gradient(circle at 15% 50%, rgba(255,255,255,0.015) 6%, transparent 10%),
+            radial-gradient(circle at 85% 50%, rgba(0,0,0,0.02) 6%, transparent 10%);
+        background-size: calc(var(--scale-size) * 0.9) calc(var(--scale-size) * 0.9), var(--scale-size) var(--scale-size), calc(var(--scale-size) * 0.95) calc(var(--scale-size) * 0.95);
+        background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2);
+        opacity: 0.35;
+        transform: translateZ(0);
+        will-change: transform, opacity;
+        animation: scaleDrift 8s linear infinite;
+}
+
+@keyframes scaleDrift {
+    0% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
+    50% { transform: translate3d(-6px, 6px, 0) rotate(-0.01deg); }
+    100% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
+}
+
+/* Reduce intensity on small screens to avoid visual clutter */
+@media (max-width: 600px) {
+    :root { --scale-size: 36px; }
+    body::after { opacity: 0.22; }
+    body::before { opacity: 0.6; }
+}
+
 .game-container {
     position: relative;
     display: flex;
@@ -65,7 +123,7 @@ body {
     max-height: 90vmin;
     width: 90vmin;
     height: 90vmin;
-    padding: 12px;
+    padding: 5px;
     touch-action: none; /* allow custom swipe handling */
 }
 
