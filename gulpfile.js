@@ -8,6 +8,9 @@ const sourcemaps = require('gulp-sourcemaps');
 const browserSync = require('browser-sync').create();
 const { rimraf } = require('rimraf');
 const replace = require('gulp-replace');
+const esbuild = require('gulp-esbuild');
+const gzip = require('gulp-gzip');
+const brotli = require('gulp-brotli');
 
 // Source paths
 const paths = {
@@ -28,21 +31,19 @@ gulp.task('clean', async () => {
     }
 });
 
-// Copy JS modules to dist (no minification for ES6 modules)
-gulp.task('js-modules', () => {
-    return gulp.src(paths.js)
-        .pipe(sourcemaps.init())
-        // Obfuscate JS modules in-place (keep original filenames so imports still resolve)
-        .pipe(javascriptObfuscator({
-            compact: true,
-            controlFlowFlattening: false,
-            deadCodeInjection: false,
-            rotateStringArray: true,
-            stringArray: true,
-            stringArrayEncoding: ['rc4'],
-            stringArrayThreshold: 0.75
+// Bundle JS into a single minified file
+gulp.task('js-bundle', () => {
+    return gulp.src('src/js/main.js')
+        .pipe(esbuild({
+            bundle: true,
+            minify: true,
+            sourcemap: true,
+            platform: 'browser',
+            target: ['es2018'],
+            format: 'iife',
+            legalComments: 'none',
+            outfile: 'bundle.min.js'
         }))
-        .pipe(sourcemaps.write('./'))
         .pipe(gulp.dest('dist/js'))
         .pipe(browserSync.stream());
 });
@@ -64,6 +65,7 @@ gulp.task('html', () => {
         // Update paths to minified files
         .pipe(replace('href="style.css"', 'href="css/style.min.css"'))
         .pipe(replace('href="css/style.css"', 'href="css/style.min.css"'))
+        .pipe(replace('src="js/main.js"', 'src="js/bundle.min.js"'))
         .pipe(htmlmin({
             collapseWhitespace: true,
             removeComments: true,
@@ -95,17 +97,32 @@ gulp.task('browser-sync', () => {
 
 // Watch files for changes and reload browser
 gulp.task('watch', () => {
-    gulp.watch(paths.js, gulp.series('js-modules'));
+    gulp.watch(paths.js, gulp.series('js-bundle'));
     gulp.watch(paths.css, gulp.series('css'));
     gulp.watch(paths.html, gulp.series('html'));
     gulp.watch(paths.assets, gulp.series('assets'));
 });
 
+// Compress built assets
+gulp.task('compress:gzip', () => {
+    return gulp.src('dist/**/*.{html,css,js,svg,xml,json,txt}')
+        .pipe(gzip({ gzipOptions: { level: 9 } }))
+        .pipe(gulp.dest('dist'));
+});
+
+gulp.task('compress:brotli', () => {
+    return gulp.src('dist/**/*.{html,css,js,svg,xml,json,txt}')
+        .pipe(brotli.compress({ quality: 11, extension: 'br' }))
+        .pipe(gulp.dest('dist'));
+});
+
+gulp.task('compress', gulp.parallel('compress:gzip', 'compress:brotli'));
+
 // Build task
-gulp.task('build', gulp.series('clean', gulp.parallel('js-modules', 'css', 'html', 'assets')));
+gulp.task('build', gulp.series('clean', gulp.parallel('js-bundle', 'css', 'html', 'assets'), 'compress'));
 
 // Serve task (build, watch and start server)
 gulp.task('serve', gulp.series('build', gulp.parallel('watch', 'browser-sync')));
 
 // Default task
-gulp.task('default', gulp.series('build', 'watch'));
+gulp.task('default', gulp.series('serve'));
