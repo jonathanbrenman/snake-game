@@ -2,13 +2,18 @@
     /* Dark mode palette */
     --color-bg: #195b21;            /* very dark teal/near-black background */
     --color-surface: #121212;       /* slightly lighter surface for canvas */
-    --color-grid: rgba(117, 112, 112, 0);
+    --color-grid: rgb(117 112 112 / 0%);
     --color-snake: #0b6623;         /* dark green body (snake-like) */
     --color-snake-head: #0e7a2a;    /* slightly lighter/darker green for head */
-    --color-food: rgb(107, 106, 105);          /* yellow-orange (food) */
+    --color-food: rgb(107 106 105);          /* yellow-orange (food) */
     --color-ui: #e6f7ff;            /* pale cyan for UI text */
-    --color-overlay: rgb(13, 47, 22); /* dark translucent overlay */
+    --color-overlay: rgb(13 47 22); /* dark translucent overlay */
     --hud-bg: rgb(10 18 24 / 60%);
+
+    /* pattern intensity controls */
+    --scale-size: 48px; /* size of each scale */
+    --scale-color-1: rgb(255 255 255 / 2%);
+    --scale-color-2: rgb(0 0 0 / 3%);
 }
 
 * {
@@ -25,12 +30,9 @@ body {
     justify-content: center;
     align-items: center;
     color: var(--color-ui);
-}
 
-/* Full-page photographic background (behind the subtle scale pattern) */
-body {
     /* Use the packaged asset; fallback to the color if image fails */
-    background-image: url('../assets/background.png');
+    background-image: url("../assets/background.png");
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
@@ -38,15 +40,8 @@ body {
 }
 
 /* Snake-like subtle scale pattern for page background (not the canvas surface) */
-:root {
-    /* pattern intensity controls */
-    --scale-size: 48px; /* size of each scale */
-    --scale-color-1: rgba(255,255,255,0.02);
-    --scale-color-2: rgba(0,0,0,0.03);
-}
-
 body::before {
-    content: '';
+    content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
@@ -55,7 +50,7 @@ body::before {
       radial-gradient(circle at 30% 30%, var(--scale-color-1) 8%, transparent 10%),
       radial-gradient(circle at 70% 30%, var(--scale-color-1) 8%, transparent 10%),
       radial-gradient(circle at 50% 70%, var(--scale-color-2) 8%, transparent 10%),
-      linear-gradient(180deg, rgba(0,0,0,0.04), rgba(0,0,0,0) 60%);
+      linear-gradient(180deg, rgb(0 0 0 / 4%), rgb(0 0 0 / 0%) 60%);
     background-size: var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), 100% 100%;
     background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2), 0 0;
     opacity: 0.8;
@@ -65,24 +60,24 @@ body::before {
 
 /* Animated subtle movement layer to make scales feel alive. Uses transform on pseudo-element for GPU acceleration */
 body::after {
-        content: '';
+        content: "";
         position: fixed;
         inset: 0;
         z-index: -1;
         pointer-events: none;
         background-image:
-            radial-gradient(circle at 50% 15%, rgba(255,255,255,0.02) 6%, transparent 10%),
-            radial-gradient(circle at 15% 50%, rgba(255,255,255,0.015) 6%, transparent 10%),
-            radial-gradient(circle at 85% 50%, rgba(0,0,0,0.02) 6%, transparent 10%);
+            radial-gradient(circle at 50% 15%, rgb(255 255 255 / 2%) 6%, transparent 10%),
+            radial-gradient(circle at 15% 50%, rgb(255 255 255 / 1.5%) 6%, transparent 10%),
+            radial-gradient(circle at 85% 50%, rgb(0 0 0 / 2%) 6%, transparent 10%);
         background-size: calc(var(--scale-size) * 0.9) calc(var(--scale-size) * 0.9), var(--scale-size) var(--scale-size), calc(var(--scale-size) * 0.95) calc(var(--scale-size) * 0.95);
         background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2);
         opacity: 0.35;
         transform: translateZ(0);
         will-change: transform, opacity;
-        animation: scaleDrift 8s linear infinite;
+        animation: scale-drift 8s linear infinite;
 }
 
-@keyframes scaleDrift {
+@keyframes scale-drift {
     0% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
     50% { transform: translate3d(-6px, 6px, 0) rotate(-0.01deg); }
     100% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
@@ -129,9 +124,9 @@ body::after {
 
 #game-canvas {
     background-color: var(--color-surface);
-    border: 1px solid rgb(170, 170, 170);
+    border: 1px solid rgb(170 170 170);
     border-radius: 20px;
-    box-shadow: 0 12px 40px rgba(170, 170, 170, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    box-shadow: 0 12px 40px rgb(170 170 170 / 60%), inset 0 1px 0 rgb(255 255 255 / 2%);
     max-width: 90vmin;
     max-height: 90vmin;
     width: 90vmin;
@@ -315,20 +310,20 @@ body::after {
 }
 
 .sound-toggle::before {
-    content: '';
+    content: "";
     width: 26px; /* larger icon */
     height: 22px;
     display: block;
     background-image: url("../assets/speaker.svg");
     background-size: contain;
     background-repeat: no-repeat;
-    filter: drop-shadow(0 1px 0 rgba(0,0,0,0.45));
+    filter: drop-shadow(0 1px 0 rgb(0 0 0 / 45%));
 }
 
 /* visible focus ring for keyboard users */
 .sound-toggle:focus {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(230,247,255,0.12), 0 6px 12px rgba(0,0,0,0.25);
+    box-shadow: 0 0 0 3px rgb(230 247 255 / 12%), 0 6px 12px rgb(0 0 0 / 25%);
     border-radius: 8px;
 }
 
