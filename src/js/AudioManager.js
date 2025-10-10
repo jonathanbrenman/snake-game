@@ -8,7 +8,15 @@ export class AudioManager {
     this._masterGain = null;
     this._oscillators = []; // for scheduled pattern
     this._tempo = 120; // beats per minute - influences pattern speed
-    this._stepInterval = null;
+    // Scheduler internals
+    this._schedulerId = null;
+    this._scheduleLookahead = 0.1; // seconds to schedule ahead
+    this._scheduleIntervalMs = 25; // ms timer for scheduler
+    this._nextNoteTime = 0; // next note time in ctx.currentTime
+    this._currentStep = 0;
+    // Simple patterns
+    this._bassPattern = [110, 0, 110, 0, 82, 0, 82, 0];
+    this._arpPattern = [440, 660, 880, 660];
   }
 
   // Lazily create AudioContext and master gain
@@ -36,46 +44,40 @@ export class AudioManager {
     if (this._isPlaying) return;
 
     this._isPlaying = true;
-    // Simple procedural 90s-style loop: bass pulse + lead arpeggio
-    // We'll schedule a repeating interval that triggers short notes.
-    const stepMs = (60 / this._tempo) * 250; // quarter-beat timing approx
-
-    let step = 0;
+    // initialize scheduler
     const ctx = this._ctx;
+    this._nextNoteTime = ctx.currentTime + 0.05;
+    this._currentStep = 0;
 
-    const scheduleStep = () => {
-      if (!this._isPlaying) return;
-      // Bass on steps 0 and 8
-      if (step % 8 === 0) {
-        this._playPulse(110, 0.12, 0.18); // low bass
-      } else if (step % 4 === 0) {
-        this._playPulse(220, 0.06, 0.12); // sub-bass/higher
+    // Scheduler loop: schedules notes ahead of time using AudioContext time
+    this._schedulerId = setInterval(() => {
+      try {
+        const now = this._ctx.currentTime;
+        while (this._nextNoteTime < now + this._scheduleLookahead) {
+          this._scheduleStep(this._currentStep, this._nextNoteTime);
+          // advance step according to tempo (16th notes base)
+          const secondsPerBeat = 60.0 / this._tempo;
+          const stepDuration = secondsPerBeat / 4; // 16th note
+          this._nextNoteTime += stepDuration;
+          this._currentStep = (this._currentStep + 1) % 16;
+        }
+      } catch (e) {
+        // scheduler error - stop scheduling to avoid spamming
       }
-
-      // Arpeggio pattern
-      const notes = [440, 660, 880, 660];
-      const note = notes[step % notes.length];
-      this._playTone(note, 0.06, 0.14, 'square');
-
-      step = (step + 1) % 16;
-    };
-
-    // Run immediately and then interval
-    scheduleStep();
-    this._stepInterval = setInterval(scheduleStep, stepMs);
+    }, this._scheduleIntervalMs);
   }
 
   // Stop the loop
   stop () {
     this._isPlaying = false;
-    if (this._stepInterval) {
-      clearInterval(this._stepInterval);
-      this._stepInterval = null;
+    if (this._schedulerId) {
+      clearInterval(this._schedulerId);
+      this._schedulerId = null;
     }
     // stop any active oscillators
     if (this._oscillators && this._oscillators.length) {
       this._oscillators.forEach(o => {
-        try { o.stop(); } catch (e) {}
+        try { o.stop(0); } catch (e) {}
       });
       this._oscillators = [];
     }
@@ -83,70 +85,112 @@ export class AudioManager {
 
   // Pause (alias to stop but keep context open)
   pause () {
-    this.stop();
+    // keep context open but stop scheduling and active sounds
+    if (!this._isPlaying) return;
+    this._isPlaying = false;
+    if (this._schedulerId) {
+      clearInterval(this._schedulerId);
+      this._schedulerId = null;
+    }
+    // gently ramp down master gain
+    try {
+      if (this._masterGain && this._ctx) {
+        const t = this._ctx.currentTime;
+        this._masterGain.gain.cancelScheduledValues(t);
+        this._masterGain.gain.setValueAtTime(this._masterGain.gain.value, t);
+        this._masterGain.gain.linearRampToValueAtTime(0.0001, t + 0.05);
+      }
+    } catch (e) {}
   }
 
   // Resume from paused state
   resume () {
     if (this._isMuted) return;
+    // ramp master gain back up and restart scheduler
+    try {
+      if (!this._ensureContext()) return;
+      const t = this._ctx.currentTime;
+      if (this._masterGain) {
+        this._masterGain.gain.cancelScheduledValues(t);
+        this._masterGain.gain.setValueAtTime(this._masterGain.gain.value || 0.0001, t);
+        this._masterGain.gain.linearRampToValueAtTime(0.12, t + 0.06);
+      }
+    } catch (e) {}
     this.start();
   }
 
   // Toggle mute state
   toggleMute () {
     this._isMuted = !this._isMuted;
-    if (this._masterGain) {
-      this._masterGain.gain.value = this._isMuted ? 0 : 0.12;
-    }
-    if (this._isMuted) this.stop();
+    try {
+      if (this._masterGain && this._ctx) {
+        const t = this._ctx.currentTime;
+        this._masterGain.gain.cancelScheduledValues(t);
+        const target = this._isMuted ? 0.0001 : 0.12;
+        this._masterGain.gain.setValueAtTime(this._masterGain.gain.value || (this._isMuted ? 0.12 : 0.0001), t);
+        this._masterGain.gain.linearRampToValueAtTime(target, t + 0.08);
+      }
+    } catch (e) {}
+    if (this._isMuted) this.stop(); else this.resume();
     return this._isMuted;
   }
 
   // Internal: create a short percussive pulse (bass)
   _playPulse (freq = 110, gain = 0.1, duration = 0.18) {
+    // legacy helper left for compatibility - schedule immediate pulse
     if (!this._ensureContext()) return;
     try {
-      const ctx = this._ctx;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(freq, ctx.currentTime);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-      o.connect(g);
-      g.connect(this._masterGain);
-      o.start();
-      // schedule stop
-      o.stop(ctx.currentTime + duration + 0.02);
-      // keep reference briefly
-      this._oscillators.push(o);
-      setTimeout(() => { this._oscillators = this._oscillators.filter(x => x !== o); }, (duration + 0.1) * 1000);
-    } catch (e) {
-      // ignore audio errors
-    }
+      const now = this._ctx.currentTime;
+      this._scheduleTone(freq, gain, duration, 'sawtooth', now);
+    } catch (e) {}
   }
 
   // Internal: play a short tone with a given waveform
   _playTone (freq = 440, gain = 0.06, duration = 0.12, type = 'square') {
+    // legacy helper - schedule immediate tone
+    if (!this._ensureContext()) return;
+    try {
+      const now = this._ctx.currentTime;
+      this._scheduleTone(freq, gain, duration, type, now);
+    } catch (e) {}
+  }
+
+  // Internal: schedule a tone at a specific AudioContext time
+  _scheduleTone (freq, peakGain, duration, type = 'square', when) {
     if (!this._ensureContext()) return;
     try {
       const ctx = this._ctx;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = type;
-      o.frequency.setValueAtTime(freq, ctx.currentTime);
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+      o.frequency.setValueAtTime(freq, when);
+      // envelope
+      const attack = Math.min(0.02, duration * 0.2);
+      const release = Math.min(0.04, duration * 0.4);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peakGain), when + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + duration + release);
       o.connect(g);
       g.connect(this._masterGain);
-      o.start();
-      o.stop(ctx.currentTime + duration + 0.02);
+      o.start(when);
+      o.stop(when + duration + release + 0.02);
       this._oscillators.push(o);
-      setTimeout(() => { this._oscillators = this._oscillators.filter(x => x !== o); }, (duration + 0.1) * 1000);
-    } catch (e) {
-      // ignore
+      // cleanup after stop
+      setTimeout(() => { this._oscillators = this._oscillators.filter(x => x !== o); }, (duration + release + 0.1) * 1000);
+    } catch (e) {}
+  }
+
+  // schedule a single step (called by scheduler)
+  _scheduleStep (stepIndex, when) {
+    // bass on 16-step grid
+    const bassNote = this._bassPattern[stepIndex % this._bassPattern.length];
+    if (bassNote && bassNote > 0) {
+      this._scheduleTone(bassNote, 0.14, 0.14, 'sine', when);
+    }
+    // arpeggio on every other step
+    if (stepIndex % 2 === 0) {
+      const arpNote = this._arpPattern[(stepIndex / 2) % this._arpPattern.length];
+      if (arpNote) this._scheduleTone(arpNote, 0.06, 0.12, 'square', when + 0.01);
     }
   }
 }
