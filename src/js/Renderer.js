@@ -25,9 +25,9 @@ export class Renderer {
     // device pixel ratio for crisp rendering on mobile/retina
     this._dpr = window.devicePixelRatio || 1;
 
-    // Load background image (assets/background.png) for the playing surface.
+    // Load background image (assets/background.jpg) for the playing surface.
     this._backgroundImage = new Image();
-    this._backgroundImage.src = 'assets/background.png';
+    this._backgroundImage.src = 'assets/background.jpg';
     this._backgroundLoaded = false;
     this._backgroundImage.onload = () => { this._backgroundLoaded = true; };
 
