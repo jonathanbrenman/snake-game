@@ -291,12 +291,12 @@ body::after {
 
 /* Sound toggle button */
 .sound-toggle {
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
+    width: 42px; /* keep touch target reasonably large */
+    height: 42px;
+    border-radius: 6px;
     border: none;
-    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.06));
-    box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+    background: transparent; /* icon-only look */
+    box-shadow: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -306,13 +306,20 @@ body::after {
 
 .sound-toggle::before {
     content: '';
-    width: 22px;
-    height: 18px;
+    width: 26px; /* larger icon */
+    height: 22px;
     display: block;
     background-image: url("../assets/speaker.svg");
     background-size: contain;
     background-repeat: no-repeat;
-    filter: drop-shadow(0 1px 0 rgba(0,0,0,0.5));
+    filter: drop-shadow(0 1px 0 rgba(0,0,0,0.45));
+}
+
+/* visible focus ring for keyboard users */
+.sound-toggle:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(230,247,255,0.12), 0 6px 12px rgba(0,0,0,0.25);
+    border-radius: 8px;
 }
 
 /* Muted state shows an overlay 'x' or muted icon */
