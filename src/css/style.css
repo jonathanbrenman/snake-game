@@ -27,6 +27,16 @@ body {
     color: var(--color-ui);
 }
 
+/* Full-page photographic background (behind the subtle scale pattern) */
+body {
+    /* Use the packaged asset; fallback to the color if image fails */
+    background-image: url('../assets/background.png');
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
 /* Snake-like subtle scale pattern for page background (not the canvas surface) */
 :root {
     /* pattern intensity controls */
