@@ -1,0 +1,29 @@
+version: '3.7'
+
+services:
+  snake-game-dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    container_name: snake-game-development
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./src:/app/src:cached
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+      - CHOKIDAR_INTERVAL=1000
+    restart: unless-stopped
+    networks:
+      - snake-game-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  snake-game-network:
+    driver: bridge

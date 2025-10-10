@@ -28,23 +28,33 @@ snake_game/
 │   │   ├── Game.js        # Main game logic
 │   │   ├── Snake.js       # Snake class
 │   │   ├── Renderer.js    # Rendering engine
+│   │   ├── AudioManager.js # Audio management
 │   │   └── main.js        # Entry point
+│   ├── assets/            # Static assets
 │   └── index.html         # HTML template
+├── docker/                # Docker configuration
+│   ├── Dockerfile         # Production image
+│   ├── Dockerfile.dev     # Development image
+│   └── nginx.conf         # Nginx configuration
+├── tests/                 # Test files
 ├── dist/                  # Built files (generated)
+├── docker-compose.yml     # Docker Compose configuration
 ├── gulpfile.js           # Build configuration
-├── Makefile              # Build commands
+├── Makefile              # Build and Docker commands
 └── package.json          # Dependencies
-
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (v14 or higher)
+- Node.js (v18 or higher)
 - npm
+- Docker & Docker Compose (for containerized development)
 
 ### Installation
+
+#### Option 1: Local Development
 
 1. Clone the repository:
 ```bash
@@ -67,6 +77,7 @@ npm install --ignore-scripts
 
 ### Development
 
+#### Option 1: Local Development
 Start the development server with live reload:
 ```bash
 make serve
@@ -76,15 +87,132 @@ npm run serve
 
 The game will be available at `http://localhost:3000`
 
-### Testing
+#### Option 2: Docker Development (Recommended)
 
-Run the unit tests with Jest. The project uses a development `serve` script which may start a server; to run tests directly use npx:
+Use the convenient Makefile commands for Docker management:
 
 ```bash
-npx jest --coverage --runInBand
+# Start development environment with hot reloading
+make docker-up
+
+# View logs in real-time
+make docker-logs
+
+# Stop development environment
+make docker-down
+
+# Clean Docker resources (containers, volumes, images)
+make docker-clean
 ```
 
-This produces a coverage report under `coverage/` and prints a table in the terminal. Use `--runInBand` when running in CI or when debugging tests locally to avoid parallel runner issues.
+Or use docker-compose directly:
+```bash
+# Start development environment
+docker-compose up -d
+
+# Stop development environment
+docker-compose down
+```
+
+The development environment includes:
+- **Hot Reloading**: Changes to source files are automatically reflected
+- **Volume Mounting**: Local `src/` directory is mounted for live editing
+- **BrowserSync**: Automatic browser refresh on file changes
+- **Port 3000**: Accessible at `http://localhost:3000`
+
+#### Production Build & Testing
+
+Build and test the production Docker image:
+```bash
+# Build production Docker image
+make docker-build
+
+# Build and run production container (port 8080)
+make docker-prod
+```
+
+Production environment features:
+- **Optimized Build**: Minified and compressed assets
+- **Nginx**: High-performance static file serving
+- **Security Headers**: Production-ready security configuration
+- **Port 8080**: Accessible at `http://localhost:8080`
+- **Multi-stage Build**: Efficient Docker image with minimal attack surface
+
+## Docker Architecture
+
+The project includes a comprehensive Docker setup for both development and production:
+
+### Development Environment (`docker-compose.yml`)
+- **Base Image**: Node.js 18 Alpine
+- **Hot Reloading**: BrowserSync with file watching
+- **Volume Mounting**: Live code editing without rebuilds
+- **Development Tools**: Full development dependencies included
+- **Port**: 3000 (with automatic browser refresh)
+
+### Production Environment (`docker/Dockerfile`)
+- **Multi-stage Build**: Separate build and runtime stages
+- **Runtime**: Nginx Alpine for optimal performance
+- **Security**: Non-root user execution
+- **Optimization**: Minified assets and compressed delivery
+- **Health Checks**: Built-in container health monitoring
+- **Port**: 8080
+
+### Docker Management
+All Docker operations are available through the Makefile:
+```bash
+# Development workflow
+make docker-up    # Start development environment
+make docker-logs  # Monitor real-time logs
+make docker-down  # Stop containers
+
+# Production workflow  
+make docker-build # Build optimized production image
+make docker-prod  # Run production container
+
+# Maintenance
+make docker-clean # Remove all Docker resources
+```
+
+### Testing
+
+Run the comprehensive test suite with Jest:
+
+```bash
+# Run all tests with coverage report
+make test
+
+# Run tests in watch mode for development
+make test-watch
+```
+
+The test suite includes:
+- **Unit Tests**: Individual component testing
+- **Coverage Reports**: Generated under `coverage/` directory
+- **Audio Testing**: Mocked AudioContext for reliable testing
+- **Game Logic**: Snake movement, collision detection, scoring
+- **Rendering**: Canvas operations and UI interactions
+
+For CI/CD environments, tests run with `--runInBand` to avoid parallel runner issues.
+
+### Code Quality & Linting
+
+Maintain code quality with comprehensive linting:
+
+```bash
+# Run all linters (JavaScript, CSS, HTML)
+make lint
+
+# Run specific linters
+make lint-js    # ESLint for JavaScript
+make lint-css   # Stylelint for CSS  
+make lint-html  # HTMLHint for HTML
+```
+
+The project includes:
+- **ESLint**: JavaScript code quality and style enforcement
+- **Stylelint**: CSS/SCSS linting with modern standards
+- **HTMLHint**: HTML validation and best practices
+- **Consistent Configuration**: Unified rules across the codebase
 
 Audio (SFX)
 ------------
@@ -115,13 +243,32 @@ npm run build
 
 ### Available Commands
 
+#### Development Commands
 - `make` or `make all` - Install dependencies and build
 - `make install` - Install project dependencies
 - `make build` - Build the project (minify and optimize)
 - `make watch` - Watch for changes and rebuild
 - `make serve` - Start development server with live reload
 - `make clean` - Remove build artifacts and dependencies
-- `make help` - Show available commands
+
+#### Quality Assurance Commands
+- `make test` - Run tests with coverage report
+- `make test-watch` - Run tests in watch mode
+- `make lint` - Run all linters (JS, CSS, HTML)
+- `make lint-js` - Lint JavaScript files only
+- `make lint-css` - Lint CSS files only
+- `make lint-html` - Lint HTML files only
+
+#### Docker Commands
+- `make docker-up` - Start Docker containers in background
+- `make docker-down` - Stop Docker containers
+- `make docker-build` - Build production Docker image
+- `make docker-prod` - Build and run production container (port 8080)
+- `make docker-clean` - Clean Docker resources (containers, volumes, images)
+- `make docker-logs` - Show Docker container logs
+
+#### Utility Commands
+- `make help` - Show all available commands with descriptions
 
 ## Controls
 
@@ -166,16 +313,29 @@ The project follows a modular architecture with clear separation of concerns:
 
 Note: ES6 modules require a modern browser or build step.
 
-## Linters
+## Code Quality Tools
 
-This project includes configuration files for JavaScript, CSS and HTML linters. The npm scripts provided run the linters (they require devDependencies to be installed):
+This project includes comprehensive linting and testing tools for maintaining code quality. Use the convenient Makefile commands:
 
-- `npm run lint:js` — run ESLint
-- `npm run lint:css` — run Stylelint
-- `npm run lint:html` — run HTMLHint
-- `npm run lint` — run all linters
+### Linting Commands
+- `make lint` — run all linters (ESLint, Stylelint, HTMLHint)
+- `make lint-js` — run ESLint for JavaScript files
+- `make lint-css` — run Stylelint for CSS files
+- `make lint-html` — run HTMLHint for HTML files
 
-If you need to install dependencies without triggering package lifecycle scripts, use `npm install --ignore-scripts` as noted above. After installing, run the linting scripts from the project root. You can optionally add `--fix` flags to the linters when supported to auto-fix problems (for example: `npm run lint:js -- --fix`).
+### Testing Commands  
+- `make test` — run Jest test suite with coverage
+- `make test-watch` — run tests in watch mode for development
+
+### Alternative npm Scripts
+For direct npm usage (useful in CI/CD):
+- `npm run lint:js` — ESLint
+- `npm run lint:css` — Stylelint  
+- `npm run lint:html` — HTMLHint
+- `npm run lint` — all linters
+- `npm test` — Jest with coverage
+
+**Auto-fix**: Add `--fix` flags when supported: `npm run lint:js -- --fix`
 
 ## Deployment / CI
 
