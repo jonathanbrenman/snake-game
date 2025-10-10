@@ -11,11 +11,13 @@
     <body>
         <main class="game-container prestart">
             <div class="game-ui">
-                <div class="score-display">Score: <span id="score">0</span></div>
+                <div class="score-display">
+                    <button id="soundToggle" class="sound-toggle" aria-label="Toggle sound" title="Toggle sound"></button>
+                    <span class="score-label">Score:</span>
+                    <span id="score">0</span>
+                </div>
                 <div class="controls">
                     <div class="game-state" id="gameState"></div>
-                    <!-- Sound toggle button: clicking will mute/unmute background music -->
-                    <button id="soundToggle" class="sound-toggle" aria-label="Toggle sound" title="Toggle sound"></button>
                 </div>
             </div>
             <canvas id="game-canvas" width="600" height="600"></canvas>
