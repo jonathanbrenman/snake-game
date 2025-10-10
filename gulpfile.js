@@ -11,6 +11,7 @@ const replace = require('gulp-replace');
 const esbuild = require('gulp-esbuild');
 const gzip = require('gulp-gzip');
 const brotli = require('gulp-brotli');
+const terser = require('gulp-terser');
 
 // Source paths
 const paths = {
@@ -37,12 +38,23 @@ gulp.task('js-bundle', () => {
         .pipe(esbuild({
             bundle: true,
             minify: true,
-            sourcemap: true,
+            sourcemap: false,
             platform: 'browser',
             target: ['es2018'],
             format: 'iife',
             legalComments: 'none',
             outfile: 'bundle.min.js'
+        }))
+        .pipe(terser({
+            compress: true,
+            mangle: true,
+            ecma: 2018,
+            format: {
+                comments: false,
+                // ensure no pretty-printing; keep as a single line
+                beautify: false,
+                semicolons: true
+            }
         }))
         .pipe(gulp.dest('dist/js'))
         .pipe(browserSync.stream());
@@ -66,6 +78,7 @@ gulp.task('html', () => {
         .pipe(replace('href="style.css"', 'href="css/style.min.css"'))
         .pipe(replace('href="css/style.css"', 'href="css/style.min.css"'))
         .pipe(replace('src="js/main.js"', 'src="js/bundle.min.js"'))
+        .pipe(replace('type="module"', ''))
         .pipe(htmlmin({
             collapseWhitespace: true,
             removeComments: true,
