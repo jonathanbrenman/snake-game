@@ -6,7 +6,7 @@ export class Renderer {
      * @param {HTMLCanvasElement} canvas - The canvas element
      * @param {number} gridSize - Grid size
      */
-  constructor (canvas, gridSize) {
+  constructor(canvas, gridSize) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.gridSize = gridSize;
@@ -31,11 +31,11 @@ export class Renderer {
     this._backgroundLoaded = false;
     this._backgroundImage.onload = () => { this._backgroundLoaded = true; };
 
-  // Load rat image to use as food sprite when available
-  this._ratImage = new Image();
-  this._ratImage.src = 'assets/rat.png';
-  this._ratLoaded = false;
-  this._ratImage.onload = () => { this._ratLoaded = true; };
+    // Load rat image to use as food sprite when available
+    this._ratImage = new Image();
+    this._ratImage.src = 'assets/rat.png';
+    this._ratLoaded = false;
+    this._ratImage.onload = () => { this._ratLoaded = true; };
 
     // Optionally draw a central HUD panel above the background overlay to increase contrast
     this._useHudPanel = true;
@@ -281,47 +281,143 @@ export class Renderer {
     try {
       const tNow = Date.now();
       const flick = 0.85 + 0.15 * Math.abs(Math.sin(tNow / 120)); // 0.85..1.0
-      const tongueBaseOffset = rx * 0.7; // start a bit in front of the head center
-      const tongueLength = Math.max(6, cs * 0.36) * flick;
-      const tipSpread = Math.PI / 10; // angle between the two prongs (~18deg)
+      // Make tongue subtler: smaller base offset and shorter overall length
+      const tongueBaseOffset = rx * 0.6; // start closer to head center
+      const tongueLength = Math.max(4, cs * 0.32) * flick; // shorter tongue
+      const tipSpread = Math.PI / 14; // slightly narrower spread (~13deg)
       const baseX = cx + Math.cos(angle) * tongueBaseOffset;
       const baseY = cy + Math.sin(angle) * tongueBaseOffset;
 
+      // Build a filled, tapered forked tongue using bezier curves for organic shape
       const leftTipX = baseX + Math.cos(angle + tipSpread) * tongueLength;
       const leftTipY = baseY + Math.sin(angle + tipSpread) * tongueLength;
       const rightTipX = baseX + Math.cos(angle - tipSpread) * tongueLength;
       const rightTipY = baseY + Math.sin(angle - tipSpread) * tongueLength;
 
-      const lw = Math.max(1, Math.round(cs * 0.06));
+      // Slight curvature control points to make the tongue look lively
+      const curveBack = tongueLength * 0.28;
+      const leftCtrlX = baseX + Math.cos(angle + tipSpread / 2) * (tongueLength - curveBack);
+      const leftCtrlY = baseY + Math.sin(angle + tipSpread / 2) * (tongueLength - curveBack);
+      const rightCtrlX = baseX + Math.cos(angle - tipSpread / 2) * (tongueLength - curveBack);
+      const rightCtrlY = baseY + Math.sin(angle - tipSpread / 2) * (tongueLength - curveBack);
+
+      // Create a gradient along the tongue for depth
+      const g = this.ctx.createLinearGradient(baseX, baseY, baseX + Math.cos(angle) * tongueLength, baseY + Math.sin(angle) * tongueLength);
+      g.addColorStop(0, '#ff5a5a');
+      g.addColorStop(0.5, '#e53935');
+      g.addColorStop(1, '#b71c1c');
+
       this.ctx.save && this.ctx.save();
-      this.ctx.strokeStyle = '#e53935'; // bold red
-      this.ctx.lineWidth = lw;
-      this.ctx.lineCap = 'round';
+      try {
+        this.ctx.fillStyle = g;
+        this.ctx.beginPath();
+        // Start at base, move to left control, to left tip, then fork to right tip and back
+        this.ctx.moveTo(baseX, baseY);
+        // left edge curve
+        this.ctx.quadraticCurveTo(leftCtrlX, leftCtrlY, leftTipX, leftTipY);
+        // inner fork: small notch between prongs
+        const notchX = baseX + Math.cos(angle) * (tongueLength * 0.9);
+        const notchY = baseY + Math.sin(angle) * (tongueLength * 0.9);
+        // right edge curve back
+        this.ctx.quadraticCurveTo(rightCtrlX, rightCtrlY, rightTipX, rightTipY);
+        // back towards base with a tapered inner curve
+        this.ctx.quadraticCurveTo(baseX + Math.cos(angle) * (tongueLength * 0.4), baseY + Math.sin(angle) * (tongueLength * 0.4), baseX, baseY);
+        this.ctx.closePath();
+        this.ctx.fill();
 
-      // Draw left prong
-      this.ctx.beginPath();
-      this.ctx.moveTo(baseX, baseY);
-      this.ctx.lineTo(leftTipX, leftTipY);
-      this.ctx.stroke();
+        // Thin darker stroke to outline tongue
+        this.ctx.lineWidth = Math.max(0.6, cs * 0.03);
+        this.ctx.strokeStyle = 'rgba(120,10,10,0.6)';
+        this.ctx.stroke();
 
-      // Draw right prong
-      this.ctx.beginPath();
-      this.ctx.moveTo(baseX, baseY);
-      this.ctx.lineTo(rightTipX, rightTipY);
-      this.ctx.stroke();
+        // Add a subtle lighter highlight along center
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = 'rgba(255,120,120,0.45)';
+        this.ctx.lineWidth = Math.max(0.6, cs * 0.02);
+        this.ctx.moveTo(baseX + Math.cos(angle) * (tongueLength * 0.12), baseY + Math.sin(angle) * (tongueLength * 0.12));
+        this.ctx.quadraticCurveTo(leftCtrlX, leftCtrlY, notchX, notchY);
+        this.ctx.stroke();
 
-      // Slight highlight for fork center (a thinner, brighter line)
-      this.ctx.beginPath();
-      this.ctx.strokeStyle = '#ff6b6b';
-      this.ctx.lineWidth = Math.max(0.6, lw * 0.55);
-      const midTipX = baseX + Math.cos(angle) * (tongueLength * 0.62);
-      const midTipY = baseY + Math.sin(angle) * (tongueLength * 0.62);
-      this.ctx.moveTo(baseX, baseY);
-      this.ctx.lineTo(midTipX, midTipY);
-      this.ctx.stroke();
-      this.ctx.restore && this.ctx.restore();
+        // tiny split detail at tips (smaller forked ends)
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = 'rgba(200,50,50,0.9)';
+        this.ctx.lineWidth = Math.max(0.4, cs * 0.015);
+        this.ctx.moveTo(leftTipX, leftTipY);
+        this.ctx.lineTo(leftTipX - Math.cos(angle) * (cs * 0.04), leftTipY - Math.sin(angle) * (cs * 0.04));
+        this.ctx.moveTo(rightTipX, rightTipY);
+        this.ctx.lineTo(rightTipX - Math.cos(angle) * (cs * 0.04), rightTipY - Math.sin(angle) * (cs * 0.04));
+        this.ctx.stroke();
+      } finally {
+        this.ctx.restore && this.ctx.restore();
+      }
     } catch (e) {
       // Drawing tongue is best-effort; ignore if canvas API restricted
+    }
+
+    // Improved eyes: white sclera, pupils that follow heading, small highlight and shadow
+    try {
+      const ctx = this.ctx;
+      const eyeOffsetForward = rx * 0.28; // how far forward from center
+      const eyeOffsetLateral = ry * 0.42; // lateral offset for left/right eyes
+      const eyeRadius = Math.max(1, cs * 0.06);
+      const scleraRadius = eyeRadius * 1.6;
+
+      // Eyes are slightly offset from the head center in the facing direction
+      const eyeCenterX = cx + Math.cos(angle) * eyeOffsetForward;
+      const eyeCenterY = cy + Math.sin(angle) * eyeOffsetForward;
+
+      // Left and right eyes are perpendicular to the facing direction
+      const perpAngle = angle + Math.PI / 2;
+      const leftEyeX = eyeCenterX + Math.cos(perpAngle) * eyeOffsetLateral * -0.5;
+      const leftEyeY = eyeCenterY + Math.sin(perpAngle) * eyeOffsetLateral * -0.5;
+      const rightEyeX = eyeCenterX + Math.cos(perpAngle) * eyeOffsetLateral * 0.5;
+      const rightEyeY = eyeCenterY + Math.sin(perpAngle) * eyeOffsetLateral * 0.5;
+
+      // SCLERA (white) with a subtle stroke for depth
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.arc(leftEyeX, leftEyeY, scleraRadius, 0, Math.PI * 2);
+      ctx.arc(rightEyeX, rightEyeY, scleraRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = Math.max(0.4, cs * 0.008);
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.stroke();
+
+      // Pupils: follow facing direction but constrained inside sclera
+      const pupilMaxOffset = scleraRadius * 0.35;
+      const pupilRadius = Math.max(1, eyeRadius * 0.9);
+      const leftPupilX = leftEyeX + Math.cos(angle) * pupilMaxOffset;
+      const leftPupilY = leftEyeY + Math.sin(angle) * pupilMaxOffset;
+      const rightPupilX = rightEyeX + Math.cos(angle) * pupilMaxOffset;
+      const rightPupilY = rightEyeY + Math.sin(angle) * pupilMaxOffset;
+
+      ctx.beginPath();
+      ctx.fillStyle = '#000';
+      ctx.arc(leftPupilX, leftPupilY, pupilRadius, 0, Math.PI * 2);
+      ctx.arc(rightPupilX, rightPupilY, pupilRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Small specular highlight on pupils to make them pop
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      const h = Math.max(0.4, pupilRadius * 0.35);
+      ctx.arc(leftPupilX - h, leftPupilY - h, Math.max(0.4, pupilRadius * 0.35), 0, Math.PI * 2);
+      ctx.arc(rightPupilX - h, rightPupilY - h, Math.max(0.4, pupilRadius * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle shadow under eyes for subtle depth
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      if (typeof ctx.ellipse === 'function') {
+        ctx.ellipse(leftEyeX, leftEyeY + scleraRadius * 0.55, scleraRadius * 0.9, scleraRadius * 0.35, 0, 0, Math.PI * 2);
+        ctx.ellipse(rightEyeX, rightEyeY + scleraRadius * 0.55, scleraRadius * 0.9, scleraRadius * 0.35, 0, 0, Math.PI * 2);
+      } else {
+        ctx.arc(leftEyeX, leftEyeY + scleraRadius * 0.55, scleraRadius * 0.6, 0, Math.PI * 2);
+        ctx.arc(rightEyeX, rightEyeY + scleraRadius * 0.55, scleraRadius * 0.6, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    } catch (e) {
+      // Ignore if canvas is constrained
     }
   };
 
@@ -353,11 +449,11 @@ export class Renderer {
     const cx = x + cs / 2;
     const cy = y + cs / 2;
 
-  // Make fallback stylized rat larger as well to match the sprite scale
-  const bodyRadiusX = cs * 0.46;
-  const bodyRadiusY = cs * 0.36;
-  const headRadius = cs * 0.26;
-  const earRadius = cs * 0.08;
+    // Make fallback stylized rat larger as well to match the sprite scale
+    const bodyRadiusX = cs * 0.46;
+    const bodyRadiusY = cs * 0.36;
+    const headRadius = cs * 0.26;
+    const earRadius = cs * 0.08;
     const eyeRadius = Math.max(1, cs * 0.03);
     const tailLength = cs * 0.5;
 
