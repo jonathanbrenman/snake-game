@@ -44,11 +44,13 @@ export class Game {
     window.addEventListener('resize', this.handleResize);
     // Attach click handler for sound toggle if present
     if (this.soundToggleBtn) {
-      this.soundToggleBtn.addEventListener('click', () => {
+      this.soundToggleBtn.addEventListener('click', (ev) => {
         try {
           const muted = this.audio.toggleMute();
           if (this.container) this.container.classList.toggle('muted', muted);
         } catch (e) {}
+        // remove focus so the focus ring doesn't persist after click
+        try { ev.currentTarget && ev.currentTarget.blur(); } catch (e) {}
       });
       // ensure button reflects current audio state
       try {
