@@ -76,7 +76,7 @@ gulp.task('html', () => {
 
 // Copy static assets (favicons, images, etc.)
 gulp.task('assets', () => {
-    return gulp.src(paths.assets)
+    return gulp.src(paths.assets, { encoding: false })
         .pipe(gulp.dest('dist/assets'))
         .pipe(browserSync.stream());
 });
