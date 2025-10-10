@@ -46,7 +46,7 @@ export class Snake {
   setDirection = (newDirection) => {
     // Prevent snake from going in opposite direction
     if (this.direction.x + newDirection.x === 0 &&
-            this.direction.y + newDirection.y === 0) {
+      this.direction.y + newDirection.y === 0) {
       return;
     }
     this.nextDirection = newDirection;

@@ -1,14 +1,19 @@
 :root {
     /* Dark mode palette */
-    --color-bg: #061218;            /* very dark teal/near-black background */
-    --color-surface: #071924;       /* slightly lighter surface for canvas */
-    --color-grid: rgb(255 255 255 / 3%);
+    --color-bg: #195b21;            /* very dark teal/near-black background */
+    --color-surface: #121212;       /* slightly lighter surface for canvas */
+    --color-grid: rgb(117 112 112 / 0%);
     --color-snake: #0b6623;         /* dark green body (snake-like) */
     --color-snake-head: #0e7a2a;    /* slightly lighter/darker green for head */
-    --color-food: #f90;          /* yellow-orange (food) */
+    --color-food: rgb(107 106 105);          /* yellow-orange (food) */
     --color-ui: #e6f7ff;            /* pale cyan for UI text */
-    --color-overlay: rgb(2 6 10 / 80%); /* dark translucent overlay */
+    --color-overlay: rgb(13 47 22); /* dark translucent overlay */
     --hud-bg: rgb(10 18 24 / 60%);
+
+    /* pattern intensity controls */
+    --scale-size: 48px; /* size of each scale */
+    --scale-color-1: rgb(255 255 255 / 2%);
+    --scale-color-2: rgb(0 0 0 / 3%);
 }
 
 * {
@@ -25,6 +30,64 @@ body {
     justify-content: center;
     align-items: center;
     color: var(--color-ui);
+
+    /* Use the packaged asset; fallback to the color if image fails */
+    background-image: url("../assets/background.png");
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+/* Snake-like subtle scale pattern for page background (not the canvas surface) */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(circle at 30% 30%, var(--scale-color-1) 8%, transparent 10%),
+      radial-gradient(circle at 70% 30%, var(--scale-color-1) 8%, transparent 10%),
+      radial-gradient(circle at 50% 70%, var(--scale-color-2) 8%, transparent 10%),
+      linear-gradient(180deg, rgb(0 0 0 / 4%), rgb(0 0 0 / 0%) 60%);
+    background-size: var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), var(--scale-size) var(--scale-size), 100% 100%;
+    background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2), 0 0;
+    opacity: 0.8;
+    mix-blend-mode: multiply;
+    transition: opacity 240ms ease;
+}
+
+/* Animated subtle movement layer to make scales feel alive. Uses transform on pseudo-element for GPU acceleration */
+body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+            radial-gradient(circle at 50% 15%, rgb(255 255 255 / 2%) 6%, transparent 10%),
+            radial-gradient(circle at 15% 50%, rgb(255 255 255 / 1.5%) 6%, transparent 10%),
+            radial-gradient(circle at 85% 50%, rgb(0 0 0 / 2%) 6%, transparent 10%);
+        background-size: calc(var(--scale-size) * 0.9) calc(var(--scale-size) * 0.9), var(--scale-size) var(--scale-size), calc(var(--scale-size) * 0.95) calc(var(--scale-size) * 0.95);
+        background-position: 0 0, calc(var(--scale-size) / 2) 0, 0 calc(var(--scale-size) / 2);
+        opacity: 0.35;
+        transform: translateZ(0);
+        will-change: transform, opacity;
+        animation: scale-drift 8s linear infinite;
+}
+
+@keyframes scale-drift {
+    0% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
+    50% { transform: translate3d(-6px, 6px, 0) rotate(-0.01deg); }
+    100% { transform: translate3d(0, 0, 0) rotate(0.01deg); }
+}
+
+/* Reduce intensity on small screens to avoid visual clutter */
+@media (max-width: 600px) {
+    :root { --scale-size: 36px; }
+    body::after { opacity: 0.22; }
+    body::before { opacity: 0.6; }
 }
 
 .game-container {
@@ -52,19 +115,23 @@ body {
     text-shadow: 0 1px 0 rgb(0 0 0 / 40%);
     opacity: 0.85; /* slightly translucent */
     background: var(--hud-bg);
-    padding: 0.4rem 0.6rem;
+    padding: 0.35rem 0.5rem;
     border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
 }
 
 #game-canvas {
     background-color: var(--color-surface);
-    border: 1px solid rgb(255 255 255 / 2%);
-    border-radius: 6px;
-    box-shadow: 0 12px 40px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 2%);
+    border: 1px solid rgb(170 170 170);
+    border-radius: 20px;
+    box-shadow: 0 12px 40px rgb(170 170 170 / 60%), inset 0 1px 0 rgb(255 255 255 / 2%);
     max-width: 90vmin;
     max-height: 90vmin;
     width: 90vmin;
     height: 90vmin;
+    padding: 5px;
     touch-action: none; /* allow custom swipe handling */
 }
 
@@ -159,6 +226,14 @@ body {
     border-radius: 15px;
 }
 
+/* Make the game-over overlay visually match the prestart overlay */
+.game-container.game-over .game-overlay {
+    opacity: 1;
+    pointer-events: all;
+    background-color: rgb(2 6 10 / 50%);
+    border-radius: 15px;
+}
+
 .game-message {
     font-size: 2rem;
     font-weight: bold;
@@ -217,4 +292,42 @@ body {
     display: flex;
     gap: 0.5rem;
     margin-top: 0.5rem;
+}
+
+/* Sound toggle button */
+.sound-toggle {
+    width: 42px; /* keep touch target reasonably large */
+    height: 42px;
+    border-radius: 6px;
+    border: none;
+    background: transparent; /* icon-only look */
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.sound-toggle::before {
+    content: "";
+    width: 26px; /* larger icon */
+    height: 22px;
+    display: block;
+    background-image: url("../assets/speaker.svg");
+    background-size: contain;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 1px 0 rgb(0 0 0 / 45%));
+}
+
+/* visible focus ring for keyboard users */
+.sound-toggle:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(230 247 255 / 12%), 0 6px 12px rgb(0 0 0 / 25%);
+    border-radius: 8px;
+}
+
+/* Muted state shows an overlay 'x' or muted icon */
+.game-container.muted .sound-toggle::before {
+    background-image: url("../assets/speaker-muted.svg");
 }

@@ -1,5 +1,6 @@
 import { Snake } from './Snake.js';
 import { Renderer } from './Renderer.js';
+import { AudioManager } from './AudioManager.js';
 
 /**
  * Game constants
@@ -15,6 +16,8 @@ export class Game {
   constructor () {
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new Renderer(this.canvas, GRID_SIZE);
+    // Audio manager for background music (90s chiptune style)
+    this.audio = new AudioManager();
     this.score = 0;
     this.speed = INITIAL_SPEED;
     this.isRunning = false;
@@ -26,6 +29,8 @@ export class Game {
     this.gameState = document.getElementById('gameState');
     this.gameOverlay = document.getElementById('gameOverlay');
     this.gameMessage = document.getElementById('gameMessage');
+    // Sound toggle button (may not exist in tests)
+    this.soundToggleBtn = document.getElementById('soundToggle');
 
     // Keep prestart overlay visible until first start
     this.container = document.querySelector('.game-container');
@@ -37,6 +42,23 @@ export class Game {
     // set initial canvas size responsively
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    // Attach click handler for sound toggle if present
+    if (this.soundToggleBtn) {
+      this.soundToggleBtn.addEventListener('click', (ev) => {
+        try {
+          // When toggling via UI, avoid auto-starting music if game is paused
+          const muted = this.audio.toggleMute(!this.isPaused);
+          if (this.container) this.container.classList.toggle('muted', muted);
+        } catch (e) { }
+        // remove focus so the focus ring doesn't persist after click
+        try { ev.currentTarget && ev.currentTarget.blur(); } catch (e) { }
+      });
+      // ensure button reflects current audio state
+      try {
+        const initiallyMuted = !!this.audio._isMuted;
+        if (this.container) this.container.classList.toggle('muted', initiallyMuted);
+      } catch (e) { }
+    }
   }
 
   /**
@@ -329,6 +351,13 @@ export class Game {
           this.togglePause();
         }
         break;
+      case 'KeyM':
+        // Toggle mute/play music (best-effort)
+        try {
+          const muted = this.audio.toggleMute(!this.isPaused);
+          if (this.container) this.container.classList.toggle('muted', muted);
+        } catch (e) { }
+        break;
     }
   };
 
@@ -368,6 +397,16 @@ export class Game {
       this.container.classList.remove('game-over');
     }
     this.updateUI();
+    // Start background music when the game starts (best-effort).
+    // Only resume audio if the game is not paused. Some callers may start
+    // the game while leaving it paused (touch handlers), so respect isPaused.
+    try {
+      if (!this.isPaused && this.audio && typeof this.audio.resume === 'function') {
+        this.audio.resume();
+      }
+    } catch (e) {
+      // ignore audio errors
+    }
     this.gameLoop();
   };
 
@@ -395,6 +434,14 @@ export class Game {
     if (!this.isPaused) {
       this.gameLoop();
     }
+    try {
+      if (this.isPaused) {
+        this.audio.pause && this.audio.pause();
+      } else {
+        // Only resume audio when toggling out of pause (i.e., game is active)
+        if (this.audio && typeof this.audio.resume === 'function') this.audio.resume();
+      }
+    } catch (e) { }
   };
 
   /**
@@ -437,7 +484,7 @@ export class Game {
      */
   hasHitWall = (position) => {
     return position.x < 0 || position.x >= GRID_SIZE ||
-               position.y < 0 || position.y >= GRID_SIZE;
+      position.y < 0 || position.y >= GRID_SIZE;
   };
 
   /**
@@ -472,6 +519,8 @@ export class Game {
     } catch (e) {
       // ignore audio errors
     }
+    // Stop background music if playing
+    try { this.audio.stop(); } catch (e) { }
     this.renderer.drawGameOver(this.score);
     // Mark container as game-over so UI can adapt (hide HUD, etc.)
     if (this.container) {

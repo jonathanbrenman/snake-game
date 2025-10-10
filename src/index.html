@@ -5,13 +5,17 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Snake Game</title>
         <link rel="stylesheet" href="css/style.css">
-        <link rel="icon" type="image/png" href="assets/favicon.png">
+        <link rel="icon" type="image/jpg" href="assets/logo.jpg">
     </head>
 
     <body>
         <main class="game-container prestart">
             <div class="game-ui">
-                <div class="score-display">Score: <span id="score">0</span></div>
+                <div class="score-display">
+                    <button id="soundToggle" class="sound-toggle" aria-label="Toggle sound" title="Toggle sound"></button>
+                    <span class="score-label">Score:</span>
+                    <span id="score">0</span>
+                </div>
                 <div class="controls">
                     <div class="game-state" id="gameState"></div>
                 </div>
