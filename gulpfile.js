@@ -1,7 +1,7 @@
 const gulp = require('gulp');
 const uglify = require('gulp-uglify');
-const cssnano = require('gulp-cssnano');
-const htmlmin = require('gulp-htmlmin');
+const cleanCSS = require('gulp-clean-css');
+const { minify: htmlMinifierTerser } = require('html-minifier-terser');
 const javascriptObfuscator = require('gulp-javascript-obfuscator');
 const rename = require('gulp-rename');
 const sourcemaps = require('gulp-sourcemaps');
@@ -64,7 +64,7 @@ gulp.task('js-bundle', () => {
 gulp.task('css', () => {
     return gulp.src(paths.css)
         .pipe(sourcemaps.init())
-        .pipe(cssnano())
+    .pipe(cleanCSS({ level: 2 }))
         .pipe(rename({ suffix: '.min' }))
         .pipe(sourcemaps.write('./'))
         .pipe(gulp.dest('dist/css'))
@@ -79,11 +79,20 @@ gulp.task('html', () => {
         .pipe(replace('href="css/style.css"', 'href="css/style.min.css"'))
         .pipe(replace('src="js/main.js"', 'src="js/bundle.min.js"'))
         .pipe(replace('type="module"', ''))
-        .pipe(htmlmin({
-            collapseWhitespace: true,
-            removeComments: true,
-            minifyJS: false,
-            minifyCSS: true
+        .pipe(require('through2').obj(async function (file, _, cb) {
+            try {
+                const minified = await htmlMinifierTerser(String(file.contents), {
+                    collapseWhitespace: true,
+                    removeComments: true,
+                    minifyJS: true,
+                    minifyCSS: true
+                });
+                file.contents = Buffer.from(minified);
+                this.push(file);
+                cb();
+            } catch (err) {
+                cb(err);
+            }
         }))
         .pipe(gulp.dest('dist'))
         .pipe(browserSync.stream());
