@@ -277,3 +277,34 @@ body::after {
     gap: 0.5rem;
     margin-top: 0.5rem;
 }
+
+/* Sound toggle button */
+.sound-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.06));
+    box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.sound-toggle::before {
+    content: '';
+    width: 18px;
+    height: 12px;
+    display: block;
+    background-image: url("../assets/speaker.svg");
+    background-size: contain;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 1px 0 rgba(0,0,0,0.5));
+}
+
+/* Muted state shows an overlay 'x' or muted icon */
+.game-container.muted .sound-toggle::before {
+    background-image: url("../assets/speaker-muted.svg");
+}
