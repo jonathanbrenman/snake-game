@@ -275,6 +275,54 @@ export class Renderer {
       this.ctx.arc(cx, cy, Math.max(1, Math.min(rx, ry)), 0, Math.PI * 2);
       this.ctx.fill();
     }
+
+    // Draw a bifurcated (Y-shaped) red tongue that projects from the front of the head
+    // The tongue points in the `angle` direction and has a small flicker animation.
+    try {
+      const tNow = Date.now();
+      const flick = 0.85 + 0.15 * Math.abs(Math.sin(tNow / 120)); // 0.85..1.0
+      const tongueBaseOffset = rx * 0.7; // start a bit in front of the head center
+      const tongueLength = Math.max(6, cs * 0.36) * flick;
+      const tipSpread = Math.PI / 10; // angle between the two prongs (~18deg)
+      const baseX = cx + Math.cos(angle) * tongueBaseOffset;
+      const baseY = cy + Math.sin(angle) * tongueBaseOffset;
+
+      const leftTipX = baseX + Math.cos(angle + tipSpread) * tongueLength;
+      const leftTipY = baseY + Math.sin(angle + tipSpread) * tongueLength;
+      const rightTipX = baseX + Math.cos(angle - tipSpread) * tongueLength;
+      const rightTipY = baseY + Math.sin(angle - tipSpread) * tongueLength;
+
+      const lw = Math.max(1, Math.round(cs * 0.06));
+      this.ctx.save && this.ctx.save();
+      this.ctx.strokeStyle = '#e53935'; // bold red
+      this.ctx.lineWidth = lw;
+      this.ctx.lineCap = 'round';
+
+      // Draw left prong
+      this.ctx.beginPath();
+      this.ctx.moveTo(baseX, baseY);
+      this.ctx.lineTo(leftTipX, leftTipY);
+      this.ctx.stroke();
+
+      // Draw right prong
+      this.ctx.beginPath();
+      this.ctx.moveTo(baseX, baseY);
+      this.ctx.lineTo(rightTipX, rightTipY);
+      this.ctx.stroke();
+
+      // Slight highlight for fork center (a thinner, brighter line)
+      this.ctx.beginPath();
+      this.ctx.strokeStyle = '#ff6b6b';
+      this.ctx.lineWidth = Math.max(0.6, lw * 0.55);
+      const midTipX = baseX + Math.cos(angle) * (tongueLength * 0.62);
+      const midTipY = baseY + Math.sin(angle) * (tongueLength * 0.62);
+      this.ctx.moveTo(baseX, baseY);
+      this.ctx.lineTo(midTipX, midTipY);
+      this.ctx.stroke();
+      this.ctx.restore && this.ctx.restore();
+    } catch (e) {
+      // Drawing tongue is best-effort; ignore if canvas API restricted
+    }
   };
 
   /**
@@ -284,8 +332,9 @@ export class Renderer {
   drawFood = (food) => {
     // If a rat image is available, draw it centered and scaled in the cell
     if (this._ratLoaded) {
-      const imgW = this.cellSize * 0.9;
-      const imgH = this.cellSize * 0.9;
+      // Make the rat sprite larger to improve visibility on the board
+      const imgW = this.cellSize * 1.25;
+      const imgH = this.cellSize * 1.25;
       const x = food.x * this.cellSize + (this.cellSize - imgW) / 2;
       const y = food.y * this.cellSize + (this.cellSize - imgH) / 2;
       try {
@@ -304,10 +353,11 @@ export class Renderer {
     const cx = x + cs / 2;
     const cy = y + cs / 2;
 
-    const bodyRadiusX = cs * 0.34;
-    const bodyRadiusY = cs * 0.26;
-    const headRadius = cs * 0.18;
-    const earRadius = cs * 0.06;
+  // Make fallback stylized rat larger as well to match the sprite scale
+  const bodyRadiusX = cs * 0.46;
+  const bodyRadiusY = cs * 0.36;
+  const headRadius = cs * 0.26;
+  const earRadius = cs * 0.08;
     const eyeRadius = Math.max(1, cs * 0.03);
     const tailLength = cs * 0.5;
 
