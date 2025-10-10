@@ -26,8 +26,9 @@ export class AudioManager {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return false;
       this._ctx = new Ctx();
-      this._masterGain = this._ctx.createGain();
-      this._masterGain.gain.value = 0.12; // default background level
+  this._masterGain = this._ctx.createGain();
+  // Bump default background level for higher audible volume; keep conservative headroom
+  this._masterGain.gain.value = 0.22; // default background level (was 0.12)
       this._masterGain.connect(this._ctx.destination);
       return true;
     } catch (e) {
@@ -126,13 +127,39 @@ export class AudioManager {
       if (this._masterGain && this._ctx) {
         const t = this._ctx.currentTime;
         this._masterGain.gain.cancelScheduledValues(t);
-        const target = this._isMuted ? 0.0001 : 0.12;
-        this._masterGain.gain.setValueAtTime(this._masterGain.gain.value || (this._isMuted ? 0.12 : 0.0001), t);
+        const target = this._isMuted ? 0.0001 : (this._desiredVolume || 0.22);
+        this._masterGain.gain.setValueAtTime(this._masterGain.gain.value || (this._isMuted ? (this._desiredVolume || 0.22) : 0.0001), t);
         this._masterGain.gain.linearRampToValueAtTime(target, t + 0.08);
       }
     } catch (e) {}
     if (this._isMuted) this.stop(); else this.resume();
     return this._isMuted;
+  }
+
+  // Public API: set master volume in range [0..1]. Applies a smooth ramp.
+  setVolume (v) {
+    try {
+      const vol = Math.max(0, Math.min(1, Number(v) || 0));
+      this._desiredVolume = vol * 0.9; // leave some headroom under full scale
+      if (!this._ensureContext()) return this._desiredVolume;
+      const t = this._ctx.currentTime;
+      if (!this._masterGain) return this._desiredVolume;
+      this._masterGain.gain.cancelScheduledValues(t);
+      // if currently muted, don't immediately ramp audible volume
+      if (this._isMuted) {
+        // just remember desired volume
+        return this._desiredVolume;
+      }
+      // ramp smoothly to new level over 80ms
+      const current = this._masterGain.gain.value || 0.0001;
+      this._masterGain.gain.setValueAtTime(current, t);
+      this._masterGain.gain.linearRampToValueAtTime(this._desiredVolume, t + 0.08);
+      return this._desiredVolume;
+    } catch (e) { return null; }
+  }
+
+  getVolume () {
+    return (this._desiredVolume == null) ? 0.22 : this._desiredVolume;
   }
 
   // Internal: create a short percussive pulse (bass)
