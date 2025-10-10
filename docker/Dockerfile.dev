@@ -1,0 +1,16 @@
+FROM node:18-alpine
+WORKDIR /app
+RUN apk add --no-cache dumb-init make wget
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm install
+RUN addgroup -g 1001 -S nodejs && adduser -S docker -u 1001 -G nodejs
+RUN chown -R docker:nodejs /app
+USER docker
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3000/ || exit 1
+
+CMD ["make", "serve"]
