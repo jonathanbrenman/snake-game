@@ -7,7 +7,7 @@ export class Snake {
      * @param {number} initialY - Initial Y position
      * @param {number} initialLength - Initial snake length
      */
-  constructor(initialX, initialY, initialLength = 3) {
+  constructor (initialX, initialY, initialLength = 3) {
     this.segments = Array.from({ length: initialLength }, (_, i) => ({
       x: initialX - i,
       y: initialY

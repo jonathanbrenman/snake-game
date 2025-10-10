@@ -6,7 +6,7 @@ export class Renderer {
      * @param {HTMLCanvasElement} canvas - The canvas element
      * @param {number} gridSize - Grid size
      */
-  constructor(canvas, gridSize) {
+  constructor (canvas, gridSize) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.gridSize = gridSize;

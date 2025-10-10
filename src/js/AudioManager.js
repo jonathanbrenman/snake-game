@@ -1,7 +1,7 @@
 // Lightweight AudioManager: looped chiptune-like background + controls
 // Designed to be robust in environments where AudioContext isn't available.
 export class AudioManager {
-  constructor() {
+  constructor () {
     this._ctx = null;
     this._isPlaying = false;
     this._isMuted = false;
@@ -20,7 +20,7 @@ export class AudioManager {
   }
 
   // Lazily create AudioContext and master gain
-  _ensureContext() {
+  _ensureContext () {
     if (this._ctx) return true;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -39,7 +39,7 @@ export class AudioManager {
   }
 
   // Start the looping chiptune.
-  start() {
+  start () {
     if (this._isMuted) return; // don't start when muted
     if (!this._ensureContext()) return;
     if (this._isPlaying) return;
@@ -69,7 +69,7 @@ export class AudioManager {
   }
 
   // Stop the loop
-  stop() {
+  stop () {
     this._isPlaying = false;
     if (this._schedulerId) {
       clearInterval(this._schedulerId);
@@ -85,7 +85,7 @@ export class AudioManager {
   }
 
   // Pause (alias to stop but keep context open)
-  pause() {
+  pause () {
     // keep context open but stop scheduling and active sounds
     if (!this._isPlaying) return;
     this._isPlaying = false;
@@ -105,7 +105,7 @@ export class AudioManager {
   }
 
   // Resume from paused state
-  resume() {
+  resume () {
     if (this._isMuted) return;
     // ramp master gain back up and restart scheduler
     try {
@@ -122,7 +122,7 @@ export class AudioManager {
 
   // Toggle mute state. If allowStart is false, unmuting will not auto-resume playback.
   // allowStart: boolean (default true) - whether to resume/start audio when unmuting
-  toggleMute(allowStart = true) {
+  toggleMute (allowStart = true) {
     this._isMuted = !this._isMuted;
     try {
       if (this._masterGain && this._ctx) {
@@ -143,7 +143,7 @@ export class AudioManager {
   }
 
   // Public API: set master volume in range [0..1]. Applies a smooth ramp.
-  setVolume(v) {
+  setVolume (v) {
     try {
       const vol = Math.max(0, Math.min(1, Number(v) || 0));
       this._desiredVolume = vol * 0.9; // leave some headroom under full scale
@@ -164,12 +164,12 @@ export class AudioManager {
     } catch (e) { return null; }
   }
 
-  getVolume() {
+  getVolume () {
     return (this._desiredVolume == null) ? 0.22 : this._desiredVolume;
   }
 
   // Internal: create a short percussive pulse (bass)
-  _playPulse(freq = 110, gain = 0.1, duration = 0.18) {
+  _playPulse (freq = 110, gain = 0.1, duration = 0.18) {
     // legacy helper left for compatibility - schedule immediate pulse
     if (!this._ensureContext()) return;
     try {
@@ -179,7 +179,7 @@ export class AudioManager {
   }
 
   // Internal: play a short tone with a given waveform
-  _playTone(freq = 440, gain = 0.06, duration = 0.12, type = 'square') {
+  _playTone (freq = 440, gain = 0.06, duration = 0.12, type = 'square') {
     // legacy helper - schedule immediate tone
     if (!this._ensureContext()) return;
     try {
@@ -189,7 +189,7 @@ export class AudioManager {
   }
 
   // Internal: schedule a tone at a specific AudioContext time
-  _scheduleTone(freq, peakGain, duration, type = 'square', when) {
+  _scheduleTone (freq, peakGain, duration, type = 'square', when) {
     if (!this._ensureContext()) return;
     try {
       const ctx = this._ctx;
@@ -214,7 +214,7 @@ export class AudioManager {
   }
 
   // schedule a single step (called by scheduler)
-  _scheduleStep(stepIndex, when) {
+  _scheduleStep (stepIndex, when) {
     // bass on 16-step grid
     const bassNote = this._bassPattern[stepIndex % this._bassPattern.length];
     if (bassNote && bassNote > 0) {

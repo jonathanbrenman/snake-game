@@ -13,7 +13,7 @@ const SPEED_INCREASE = 10; // ms reduction for every 5 points
  * Main game class
  */
 export class Game {
-  constructor() {
+  constructor () {
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new Renderer(this.canvas, GRID_SIZE);
     // Audio manager for background music (90s chiptune style)
