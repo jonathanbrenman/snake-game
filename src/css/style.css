@@ -221,6 +221,14 @@ body::after {
     border-radius: 15px;
 }
 
+/* Make the game-over overlay visually match the prestart overlay */
+.game-container.game-over .game-overlay {
+    opacity: 1;
+    pointer-events: all;
+    background-color: rgb(2 6 10 / 50%);
+    border-radius: 15px;
+}
+
 .game-message {
     font-size: 2rem;
     font-weight: bold;
