@@ -1,6 +1,6 @@
 <table style="border-collapse:collapse;border:0;margin:0;padding:0;" cellpadding="0" cellspacing="0">
 <tr>
-<td valign="middle" style="border:0;padding:0;vertical-align:middle;"><img src="src/assets/logo.jpg" width="64" alt="Project Logo" style="display:block;border:0;outline:none;"/></td>
+<td valign="middle" style="border:0;padding:0;vertical-align:middle;"><img src="src/assets/logo.png" width="64" alt="Project Logo" style="display:block;border:0;outline:none;"/></td>
 <td valign="middle" style="border:0;padding:0 0 0 10px;vertical-align:middle;"><h1 style="margin:0;padding:0;border:0;text-decoration:none;">Snake Game</h1></td>
 </tr>
 </table>

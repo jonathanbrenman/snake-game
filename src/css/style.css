@@ -32,7 +32,7 @@ body {
     color: var(--color-ui);
 
     /* Use the packaged asset; fallback to the color if image fails */
-    background-image: url("../assets/background.png");
+    background-image: url("../assets/background.jpg");
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
